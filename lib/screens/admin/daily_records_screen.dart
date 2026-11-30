@@ -20,6 +20,12 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
   String? _error;
   Map<String, dynamic>? _record;
 
+  // UI state
+  bool _billIncomeExpanded = false;
+
+  // Minimum browsable date — no history before Dec 1 2026
+  static final DateTime _minDate = DateTime(2026, 12, 1);
+
   // Editable controllers
   final _openingBalanceBagCtrl = TextEditingController();
   final _openingBalanceBankCtrl = TextEditingController();
@@ -84,6 +90,18 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     if (bagOpening == 0 && bankOpening == 0 && (data['openingBalance'] as num? ?? 0) > 0) {
       bagOpening = (data['openingBalance'] as num).toDouble();
     }
+
+    // For today's record, if still 0 and no previous day closing,
+    // pre-fill the one-time known opening balances (Nov 30 2026 starting balance).
+    // The user can always override these values before saving.
+    final prevClosing = (data['previousDayClosing'] as num? ?? 0).toDouble();
+    final isToday = _isToday(_selectedDate);
+    final isSaved = data['isSaved'] as bool? ?? false;
+    if (isToday && !isSaved && bagOpening == 0 && bankOpening == 0 && prevClosing == 0) {
+      bagOpening = 44460;
+      bankOpening = 84850;
+    }
+
     _openingBalanceBagCtrl.text = bagOpening.toStringAsFixed(2);
     _openingBalanceBankCtrl.text = bankOpening.toStringAsFixed(2);
 
@@ -218,7 +236,7 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime(2020),
+      firstDate: _minDate,
       lastDate: DateTime.now().add(const Duration(days: 1)),
       helpText: 'Select date to view records',
     );
@@ -231,6 +249,8 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
   void _changeDay(int delta) {
     final newDate = _selectedDate.add(Duration(days: delta));
     if (newDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return;
+    // Don't go before the minimum allowed date
+    if (newDate.isBefore(_minDate)) return;
     setState(() => _selectedDate = newDate);
     _loadRecord();
   }
@@ -304,7 +324,11 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _navBtn(
-                                  Icons.chevron_left, () => _changeDay(-1)),
+                                  Icons.chevron_left,
+                                  _selectedDate.isAtSameMomentAs(_minDate) ||
+                                          _selectedDate.isBefore(_minDate)
+                                      ? null
+                                      : () => _changeDay(-1)),
                               const SizedBox(width: 8),
                               GestureDetector(
                                 onTap: _pickDate,
@@ -557,35 +581,44 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
                 ],
               ),
               if (paymentsList.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Divider(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Payment Details',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                            color: AppTheme.textMuted)),
-                    Text(
-                      '$billPaymentsCount payments',
-                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: () => setState(() => _billIncomeExpanded = !_billIncomeExpanded),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.successColor.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ...paymentsList.take(6).map((p) => _buildPaymentItem(p)),
-                if (paymentsList.length > 6)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '+ ${paymentsList.length - 6} more payments',
-                      style: const TextStyle(
-                          color: AppTheme.primaryColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600),
+                    child: Row(
+                      children: [
+                        const Text('Payment Details',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                                color: AppTheme.textMuted)),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$billPaymentsCount payments',
+                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                        ),
+                        const Spacer(),
+                        Icon(
+                          _billIncomeExpanded
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          color: AppTheme.textMuted,
+                          size: 18,
+                        ),
+                      ],
                     ),
                   ),
+                ),
+                if (_billIncomeExpanded) ...[
+                  const SizedBox(height: 8),
+                  ...paymentsList.map((p) => _buildPaymentItem(p)),
+                ],
               ],
             ],
           ),
