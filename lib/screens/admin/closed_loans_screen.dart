@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/state_views.dart';
 import '../../providers/closed_loan_provider.dart';
+import '../../services/closed_loan_service.dart';
 
 class ClosedLoansScreen extends ConsumerStatefulWidget {
   const ClosedLoansScreen({super.key});
@@ -95,6 +96,36 @@ class _ClosedLoansScreenState extends ConsumerState<ClosedLoansScreen> {
                             Text(
                               Formatters.currency(loan.totalCollected),
                               style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.successColor, fontSize: 15),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 20),
+                              tooltip: 'Delete Closed Loan',
+                              onPressed: () async {
+                                final confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: const Text('Delete Closed Loan?'),
+                                    content: Text('Permanently delete closed loan #${loan.loanNumber ?? ""} for ${loan.customerName}?'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: AppTheme.errorColor, foregroundColor: Colors.white),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: const Text('Delete'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true) {
+                                  await ClosedLoanService().deleteClosedLoan(loan.id);
+                                  ref.refresh(closedLoanListProvider);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Closed loan #${loan.loanNumber ?? ""} deleted'), backgroundColor: AppTheme.errorColor),
+                                    );
+                                  }
+                                }
+                              },
                             ),
                           ],
                         ),
