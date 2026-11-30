@@ -377,40 +377,6 @@ class _NewLoanScreenState extends ConsumerState<NewLoanScreen> {
                     },
                   ),
 
-                  // Live check for repeat borrower
-                  Builder(
-                    builder: (context) {
-                      final phoneText = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
-                      if (phoneText.length >= 10 && customersAsync.hasValue) {
-                        final match = customersAsync.value!.where((c) => c.phone.contains(phoneText)).firstOrNull;
-                        if (match != null) {
-                          return Container(
-                            margin: const EdgeInsets.only(top: 8),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.green.shade300),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.verified_outlined, color: Colors.green, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Previous borrower found: ${match.name} (${match.phone}). This will be registered as a new loan for them.',
-                                    style: TextStyle(fontSize: 12, color: Colors.green.shade800, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                      }
-                      return const SizedBox.shrink();
-                    },
-                  ),
-
                   const SizedBox(height: 12),
                   // Father / Husband Name
                   TextFormField(
