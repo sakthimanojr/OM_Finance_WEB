@@ -9,6 +9,7 @@ class Due {
     this.paidDate,
     this.paidAmount,
     this.paymentMethod,
+    this.billNumber,
     this.customerName,
     this.customerPhone,
     this.loanType,
@@ -23,6 +24,7 @@ class Due {
   final DateTime? paidDate;
   final num? paidAmount;
   final String? paymentMethod;
+  final int? billNumber;
   final String? customerName;
   final String? customerPhone;
   final String? loanType;
@@ -46,6 +48,9 @@ class Due {
       paidDate: json['paidDate'] != null ? DateTime.tryParse(json['paidDate'].toString()) : null,
       paidAmount: json['paidAmount'] != null ? _toNum(json['paidAmount']) : null,
       paymentMethod: json['paymentMethod']?.toString(),
+      billNumber: json['billNumber'] is int
+          ? json['billNumber'] as int
+          : (json['billNumber'] != null ? int.tryParse(json['billNumber'].toString()) : null),
       customerName: customer?['name']?.toString() ?? json['customerName']?.toString(),
       customerPhone: customer?['phone']?.toString() ?? json['customerPhone']?.toString(),
       loanType: loan?['type']?.toString() ?? json['loanType']?.toString(),

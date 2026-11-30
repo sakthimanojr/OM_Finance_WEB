@@ -15,6 +15,26 @@ class LoanService {
     }
   }
 
+  Future<int> fetchNextBillNumber() async {
+    try {
+      final response = await _dio.get('${ApiConstants.loans}/next-bill-number');
+      return response.data['data']['billNumber'] as int;
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+
+  Future<void> updateDueBillNumber(String dueId, int? billNumber) async {
+    try {
+      await _dio.patch(
+        '${ApiConstants.loans}/due/$dueId/bill-number',
+        data: {'billNumber': billNumber},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+
   Future<List<Loan>> listLoans({String? customerId, String? status, String? type, int page = 1}) async {
     try {
       final response = await _dio.get(
