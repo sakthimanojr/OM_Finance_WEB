@@ -18,7 +18,10 @@ class LoanService {
   Future<int> fetchNextBillNumber() async {
     try {
       final response = await _dio.get('${ApiConstants.loans}/next-bill-number');
-      return response.data['data']['billNumber'] as int;
+      final raw = response.data['data']?['billNumber'];
+      if (raw is int) return raw;
+      if (raw is num) return raw.toInt();
+      return int.tryParse(raw?.toString() ?? '') ?? 651;
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }

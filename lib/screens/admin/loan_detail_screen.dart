@@ -850,357 +850,17 @@ class LoanDetailScreen extends ConsumerWidget {
     num amount,
     int dueNumber,
   ) {
-    String method = 'CASH';
-    final refController = TextEditingController();
-    final billNumberController = TextEditingController();
-    bool isProcessing = false;
-    bool isFetchingBillNo = true;
-    DateTime paidDate =
-        DateTime.now(); // defaults to today; admin can change for backdated entries
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          // Fetch next bill number on first build
-          if (isFetchingBillNo) {
-            isFetchingBillNo = false;
-            LoanService().fetchNextBillNumber().then((nextNo) {
-              if (billNumberController.text.isEmpty) {
-                setSheetState(() => billNumberController.text = '$nextNo');
-              }
-            }).catchError((_) {});
-          }
-
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 24,
-              right: 24,
-              top: 24,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Handle bar
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Collect Payment — Due #$dueNumber',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Amount',
-                        style: TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      Text(
-                        Formatters.currency(amount),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: AppTheme.primaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // ── Bill Number ──────────────────────────────────────────────
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: billNumberController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'Bill Number *',
-                          hintText: 'Auto-suggested, editable',
-                          prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // ── Payment date picker ──────────────────────────────────────
-                GestureDetector(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: paidDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                      helpText: 'Select Paid Date',
-                    );
-                    if (picked != null) setSheetState(() => paidDate = picked);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_outlined,
-                          size: 18,
-                          color: AppTheme.primaryColor,
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Paid Date',
-                          style: TextStyle(color: Colors.grey, fontSize: 13),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${paidDate.day.toString().padLeft(2, '0')}/${paidDate.month.toString().padLeft(2, '0')}/${paidDate.year}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_drop_down, color: Colors.grey),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // ── Payment method selector ──────────────────────────────────
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setSheetState(() => method = 'CASH'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: method == 'CASH'
-                                ? Colors.green.shade600
-                                : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: method == 'CASH'
-                                  ? Colors.green.shade600
-                                  : Colors.grey.shade300,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.payments_outlined,
-                                size: 18,
-                                color: method == 'CASH'
-                                    ? Colors.white
-                                    : Colors.grey.shade600,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Cash',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: method == 'CASH'
-                                      ? Colors.white
-                                      : Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () =>
-                            setSheetState(() => method = 'BANK_TRANSFER'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: method == 'BANK_TRANSFER'
-                                ? Colors.blue.shade600
-                                : Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: method == 'BANK_TRANSFER'
-                                  ? Colors.blue.shade600
-                                  : Colors.grey.shade300,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.account_balance_outlined,
-                                size: 18,
-                                color: method == 'BANK_TRANSFER'
-                                    ? Colors.white
-                                    : Colors.grey.shade600,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'UPI',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  color: method == 'BANK_TRANSFER'
-                                      ? Colors.white
-                                      : Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.accentGradient,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.primaryColor.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: isProcessing
-                          ? null
-                          : () async {
-                              // Validate bill number
-                              final billNo = int.tryParse(
-                                billNumberController.text.trim(),
-                              );
-                              if (billNo == null || billNo <= 0) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Please enter a valid bill number'),
-                                    backgroundColor: AppTheme.errorColor,
-                                  ),
-                                );
-                                return;
-                              }
-                              setSheetState(() => isProcessing = true);
-                              try {
-                                final paymentService = PaymentService();
-                                final initiated = await paymentService
-                                    .initiatePayment(
-                                      dueId: dueId,
-                                      method: method,
-                                      amount: amount,
-                                    );
-                                final confirmed = await paymentService
-                                    .confirmPayment(
-                                      initiated.payment.id,
-                                      upiRefNumber:
-                                          refController.text.isNotEmpty
-                                              ? refController.text
-                                              : null,
-                                      paidAt: paidDate,
-                                      billNumber: billNo,
-                                    );
-                                ref.invalidate(loanDetailProvider(loanId));
-                                if (context.mounted) {
-                                  Navigator.pop(sheetContext);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '✅ Payment Confirmed! Bill #$billNo • ${method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(amount)}',
-                                      ),
-                                      backgroundColor: AppTheme.successColor,
-                                      duration: const Duration(seconds: 4),
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                setSheetState(() => isProcessing = false);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(e.toString()),
-                                      backgroundColor: AppTheme.errorColor,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      child: Center(
-                        child: isProcessing
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Confirm Payment Received',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      builder: (_) => _CollectPaymentSheet(
+        loanId: loanId,
+        dueId: dueId,
+        amount: amount,
+        dueNumber: dueNumber,
       ),
     );
   }
@@ -1370,6 +1030,406 @@ class _DetailRow extends StatelessWidget {
               fontWeight: FontWeight.w600,
               fontSize: 14,
               color: valueColor ?? AppTheme.textDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CollectPaymentSheet extends ConsumerStatefulWidget {
+  const _CollectPaymentSheet({
+    required this.loanId,
+    required this.dueId,
+    required this.amount,
+    required this.dueNumber,
+  });
+
+  final String loanId;
+  final String dueId;
+  final num amount;
+  final int dueNumber;
+
+  @override
+  ConsumerState<_CollectPaymentSheet> createState() =>
+      _CollectPaymentSheetState();
+}
+
+class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
+  String _method = 'CASH';
+  final _refController = TextEditingController();
+  final _billNumberController = TextEditingController();
+  bool _isProcessing = false;
+  bool _isLoadingBillNo = true;
+  DateTime _paidDate = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNextBillNumber();
+  }
+
+  Future<void> _loadNextBillNumber() async {
+    try {
+      final nextNo = await LoanService().fetchNextBillNumber();
+      if (!mounted) return;
+      setState(() {
+        _isLoadingBillNo = false;
+        if (_billNumberController.text.trim().isEmpty) {
+          _billNumberController.text = '$nextNo';
+          _billNumberController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _billNumberController.text.length),
+          );
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingBillNo = false;
+        if (_billNumberController.text.trim().isEmpty) {
+          _billNumberController.text = '651';
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _refController.dispose();
+    _billNumberController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Collect Payment — Due #${widget.dueNumber}',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryColor.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Amount',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                Text(
+                  Formatters.currency(widget.amount),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          // ── Bill Number (pre-filled with next consecutive bill, editable) ──
+          TextField(
+            controller: _billNumberController,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Bill Number *',
+              hintText: _isLoadingBillNo
+                  ? 'Fetching next bill #...'
+                  : 'Enter bill number',
+              prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
+              suffixIcon: _isLoadingBillNo
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          // ── Payment date picker ───────────────────────────────────────────
+          GestureDetector(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _paidDate,
+                firstDate: DateTime(2020),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+                helpText: 'Select Paid Date',
+              );
+              if (picked != null) setState(() => _paidDate = picked);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade400),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 18,
+                    color: AppTheme.primaryColor,
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'Paid Date',
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${_paidDate.day.toString().padLeft(2, '0')}/${_paidDate.month.toString().padLeft(2, '0')}/${_paidDate.year}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          // ── Payment method selector ───────────────────────────────────────
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _method = 'CASH'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: _method == 'CASH'
+                          ? Colors.green.shade600
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _method == 'CASH'
+                            ? Colors.green.shade600
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.payments_outlined,
+                          size: 18,
+                          color: _method == 'CASH'
+                              ? Colors.white
+                              : Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Cash',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: _method == 'CASH'
+                                ? Colors.white
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _method = 'BANK_TRANSFER'),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      color: _method == 'BANK_TRANSFER'
+                          ? Colors.blue.shade600
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _method == 'BANK_TRANSFER'
+                            ? Colors.blue.shade600
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.account_balance_outlined,
+                          size: 18,
+                          color: _method == 'BANK_TRANSFER'
+                              ? Colors.white
+                              : Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'UPI',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: _method == 'BANK_TRANSFER'
+                                ? Colors.white
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            width: double.infinity,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: AppTheme.accentGradient,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primaryColor.withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _isProcessing
+                    ? null
+                    : () async {
+                        final billNo = int.tryParse(
+                          _billNumberController.text.trim(),
+                        );
+                        if (billNo == null || billNo <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter a valid bill number'),
+                              backgroundColor: AppTheme.errorColor,
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _isProcessing = true);
+                        try {
+                          final paymentService = PaymentService();
+                          final initiated = await paymentService.initiatePayment(
+                            dueId: widget.dueId,
+                            method: _method,
+                            amount: widget.amount,
+                          );
+                          await paymentService.confirmPayment(
+                            initiated.payment.id,
+                            upiRefNumber: _refController.text.isNotEmpty
+                                ? _refController.text
+                                : null,
+                            paidAt: _paidDate,
+                            billNumber: billNo,
+                          );
+                          ref.invalidate(loanDetailProvider(widget.loanId));
+                          ref.invalidate(adminLoanListProvider);
+                          ref.invalidate(customerListProvider);
+                          ref.invalidate(adminSummaryProvider);
+                          ref.invalidate(upcomingDuesProvider);
+                          ref.invalidate(overdueDuesProvider);
+                          ref.invalidate(todaysDuesProvider);
+                          ref.invalidate(duesByCustomerProvider);
+                          ref.invalidate(closedLoanListProvider);
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Payment Confirmed! Bill #$billNo • ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(widget.amount)}',
+                                ),
+                                backgroundColor: AppTheme.successColor,
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) setState(() => _isProcessing = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(e.toString()),
+                                backgroundColor: AppTheme.errorColor,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                child: Center(
+                  child: _isProcessing
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Confirm Payment Received',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                ),
+              ),
             ),
           ),
         ],
