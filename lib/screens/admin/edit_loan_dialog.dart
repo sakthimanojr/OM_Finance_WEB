@@ -5,8 +5,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/loan_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/closed_loan_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../providers/customer_provider.dart';
+import '../../providers/dashboard_provider.dart';
+import '../../providers/due_provider.dart';
 import '../../services/loan_service.dart';
 
 class EditLoanDialog extends ConsumerStatefulWidget {
@@ -162,7 +165,8 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
     final rate = num.tryParse(_interestRateController.text);
     final fee = num.tryParse(_agreementFeeController.text);
     final terms = int.tryParse(_termCountController.text);
-    final paidCount = (_loanStatus == 'ACTIVE' && widget.loan.status == 'CLOSED')
+    final paidCount = (_loanStatus == 'ACTIVE' &&
+            (widget.loan.status == 'CLOSED' || widget.loan.status == 'COMPLETED'))
         ? int.tryParse(_paidDuesCountController.text)
         : null;
 
@@ -184,12 +188,8 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
         termCount: _loanType != 'HIGH_VALUE' ? terms : null,
       );
 
-      // Invalidate all providers so UI updates automatically
-      ref.invalidate(loanDetailProvider(widget.loan.id));
-      ref.invalidate(loanListProvider(widget.loan.customerId));
-      ref.invalidate(adminLoanListProvider);
-      ref.invalidate(customerDetailProvider(widget.loan.customerId));
-      ref.invalidate(customerListProvider);
+      // Invalidate all providers so UI updates everywhere (loans, customers, closed loans, dashboard, dues)
+      _invalidateAllProviders();
 
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -207,6 +207,22 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
         _errorMessage = e.toString();
       });
     }
+  }
+
+  void _invalidateAllProviders() {
+    ref.invalidate(loanDetailProvider(widget.loan.id));
+    ref.invalidate(loanListProvider(widget.loan.customerId));
+    ref.invalidate(adminLoanListProvider);
+    ref.invalidate(customerDetailProvider(widget.loan.customerId));
+    ref.invalidate(customerListProvider);
+    ref.invalidate(closedLoanListProvider);
+    ref.invalidate(closedLoanDetailProvider(widget.loan.id));
+    ref.invalidate(adminSummaryProvider);
+    ref.invalidate(upcomingDuesProvider);
+    ref.invalidate(overdueDuesProvider);
+    ref.invalidate(todaysDuesProvider);
+    ref.invalidate(duesByCustomerProvider);
+    ref.invalidate(customerDuesProvider(widget.loan.customerId));
   }
 
   Future<void> _confirmDeleteLoan() async {
@@ -251,11 +267,7 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
 
     try {
       await LoanService().deleteLoan(widget.loan.id);
-      ref.invalidate(loanDetailProvider(widget.loan.id));
-      ref.invalidate(loanListProvider(widget.loan.customerId));
-      ref.invalidate(adminLoanListProvider);
-      ref.invalidate(customerDetailProvider(widget.loan.customerId));
-      ref.invalidate(customerListProvider);
+      _invalidateAllProviders();
 
       if (mounted) {
         Navigator.of(context).pop('deleted');
@@ -680,7 +692,8 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
                             }
                           : null,
                     ),
-                    if (_loanStatus == 'ACTIVE' && widget.loan.status == 'CLOSED') ...[
+                    if (_loanStatus == 'ACTIVE' &&
+                        (widget.loan.status == 'CLOSED' || widget.loan.status == 'COMPLETED')) ...[
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -711,13 +724,14 @@ class _EditLoanDialogState extends ConsumerState<EditLoanDialog> {
                                 hintText: 'e.g. 2',
                                 helperText: 'Dues after this number will be marked PENDING',
                               ),
-                              validator: (val) {
-                                if (_loanStatus == 'ACTIVE' && widget.loan.status == 'CLOSED') {
-                                  final n = int.tryParse(val ?? '');
-                                  if (n == null || n < 0) return 'Enter a valid number (e.g. 2)';
-                                }
-                                return null;
-                              },
+                                validator: (val) {
+                                  if (_loanStatus == 'ACTIVE' &&
+                                      (widget.loan.status == 'CLOSED' || widget.loan.status == 'COMPLETED')) {
+                                    final n = int.tryParse(val ?? '');
+                                    if (n == null || n < 0) return 'Enter a valid number (e.g. 2)';
+                                  }
+                                  return null;
+                                },
                             ),
                           ],
                         ),

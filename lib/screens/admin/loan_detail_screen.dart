@@ -6,6 +6,9 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/closed_loan_provider.dart';
+import '../../providers/dashboard_provider.dart';
+import '../../providers/due_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../services/payment_service.dart';
 import '../../services/loan_service.dart';
@@ -717,6 +720,14 @@ class LoanDetailScreen extends ConsumerWidget {
                         ref.invalidate(loanListProvider(loan.customerId));
                         ref.invalidate(customerDetailProvider(loan.customerId));
                         ref.invalidate(adminLoanListProvider);
+                        ref.invalidate(customerListProvider);
+                        ref.invalidate(closedLoanListProvider);
+                        ref.invalidate(closedLoanDetailProvider(loan.id));
+                        ref.invalidate(adminSummaryProvider);
+                        ref.invalidate(upcomingDuesProvider);
+                        ref.invalidate(overdueDuesProvider);
+                        ref.invalidate(todaysDuesProvider);
+                        ref.invalidate(duesByCustomerProvider);
                         if (context.mounted) {
                           Navigator.pop(dialogCtx);
                           ScaffoldMessenger.of(context).showSnackBar(

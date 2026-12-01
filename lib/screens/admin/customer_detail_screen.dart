@@ -6,6 +6,9 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../providers/customer_provider.dart';
+import '../../providers/closed_loan_provider.dart';
+import '../../providers/dashboard_provider.dart';
+import '../../providers/due_provider.dart';
 import '../../providers/loan_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../shared/documents_section.dart';
@@ -509,6 +512,13 @@ class CustomerDetailScreen extends ConsumerWidget {
       try {
         await CustomerService().deleteCustomer(id);
         ref.invalidate(customerListProvider);
+        ref.invalidate(adminLoanListProvider);
+        ref.invalidate(closedLoanListProvider);
+        ref.invalidate(adminSummaryProvider);
+        ref.invalidate(upcomingDuesProvider);
+        ref.invalidate(overdueDuesProvider);
+        ref.invalidate(todaysDuesProvider);
+        ref.invalidate(duesByCustomerProvider);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
