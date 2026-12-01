@@ -113,7 +113,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Search by name, phone, or email',
+                  hintText: 'Search by loan #, name, or phone',
                   prefixIcon: const Icon(Icons.search, color: AppTheme.textMuted),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
@@ -141,7 +141,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
               data: (customers) {
                 if (customers.isEmpty) {
                   return const EmptyStateView(
-                      message: 'No customers found', icon: Icons.people_outline);
+                      message: 'No loans found', icon: Icons.receipt_long_outlined);
                 }
                 return RefreshIndicator(
                   onRefresh: () async => ref.refresh(customerListProvider),

@@ -204,10 +204,13 @@ class _DuesByCustomerTab extends ConsumerWidget {
               final totalAmount = group['totalAmount'] as num;
               final customerId = group['customerId'] as String;
               final loanId = group['loanId'] as String?;
+              final loanNumber = group['loanNumber'] as String?;
 
               return _CustomerGroupItem(
                 name: customerName,
-                phone: customerPhone,
+                phone: loanNumber != null && loanNumber.isNotEmpty
+                    ? 'Loan #$loanNumber • $customerPhone'
+                    : customerPhone,
                 pendingCount: pendingCount,
                 totalAmount: totalAmount,
                 onTap: () {

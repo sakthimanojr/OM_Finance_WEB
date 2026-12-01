@@ -102,8 +102,10 @@ class _ChitMembersScreenState extends ConsumerState<ChitMembersScreen> {
               error: (_, __) => const SizedBox(),
               data: (customers) {
                 final existingIds = members.map((m) => m.customerId).toSet();
-                final available =
-                    customers.where((c) => !existingIds.contains(c.id)).toList();
+                final seenCustomerIds = <String>{};
+                final available = customers
+                    .where((c) => !existingIds.contains(c.id) && seenCustomerIds.add(c.id))
+                    .toList();
                 return Container(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                   decoration: BoxDecoration(

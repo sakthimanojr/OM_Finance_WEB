@@ -283,7 +283,9 @@ class _NewLoanScreenState extends ConsumerState<NewLoanScreen> {
                   // Quick autofill option for repeat borrowers (optional)
                   customersAsync.maybeWhen(
                     data: (customers) {
-                      if (customers.isEmpty) return const SizedBox.shrink();
+                      final seenCustomerIds = <String>{};
+                      final uniqueCustomers = customers.where((c) => seenCustomerIds.add(c.id)).toList();
+                      if (uniqueCustomers.isEmpty) return const SizedBox.shrink();
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -300,7 +302,7 @@ class _NewLoanScreenState extends ConsumerState<NewLoanScreen> {
                                 value: null,
                                 child: Text('None (Enter New Borrower)'),
                               ),
-                              ...customers.map((c) => DropdownMenuItem(
+                              ...uniqueCustomers.map((c) => DropdownMenuItem(
                                     value: c.id,
                                     child: Text('${c.name} (${c.phone})', overflow: TextOverflow.ellipsis),
                                   )),
@@ -309,7 +311,7 @@ class _NewLoanScreenState extends ConsumerState<NewLoanScreen> {
                               setState(() {
                                 _selectedCustomerId = id;
                                 if (id != null) {
-                                  final match = customers.where((c) => c.id == id).firstOrNull;
+                                  final match = uniqueCustomers.where((c) => c.id == id).firstOrNull;
                                   if (match != null) {
                                     _nameController.text = match.name;
                                     _phoneController.text = match.phone;
