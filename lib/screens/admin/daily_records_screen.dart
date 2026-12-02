@@ -479,10 +479,34 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Previous Day Closing: Total ${Formatters.currency(prevClosing)} (Bag: ${Formatters.currency(prevClosingBag)} • Account: ${Formatters.currency(prevClosingBank)})',
-                style: const TextStyle(
-                    color: AppTheme.textMuted, fontSize: 11.5),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Previous Day Closing: Total ${Formatters.currency(prevClosing)} (Bag: ${Formatters.currency(prevClosingBag)} • Account: ${Formatters.currency(prevClosingBank)})',
+                      style: const TextStyle(
+                          color: AppTheme.textMuted, fontSize: 11.5),
+                    ),
+                  ),
+                  if ((record['hasPreviousDay'] as bool? ?? false) &&
+                      (((balances['openingBag'] ?? 0) - prevClosingBag).abs() > 0.01 ||
+                          ((balances['openingBank'] ?? 0) - prevClosingBank).abs() > 0.01))
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _openingBalanceBagCtrl.text = prevClosingBag.toStringAsFixed(2);
+                          _openingBalanceBankCtrl.text = prevClosingBank.toStringAsFixed(2);
+                        });
+                      },
+                      icon: const Icon(Icons.sync_rounded, size: 14),
+                      label: const Text('Use Yesterday', style: TextStyle(fontSize: 11)),
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 10),
               Row(
