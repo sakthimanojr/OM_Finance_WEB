@@ -24,6 +24,7 @@ class Customer {
     this.loanNumber,
     this.activeLoanNumber,
     this.loanStatus,
+    this.loanType,
     this.loans,
     this.loanStartDate,
     this.loanCreatedAt,
@@ -51,9 +52,22 @@ class Customer {
   final String? loanNumber;
   final String? activeLoanNumber;
   final String? loanStatus;
+  final String? loanType;
   final List<dynamic>? loans;
   final DateTime? loanStartDate;
   final DateTime? loanCreatedAt;
+
+  /// Effective loan type from [loanType] or the embedded [loans] list.
+  String? get effectiveLoanType {
+    if (loanType != null && loanType!.isNotEmpty) return loanType;
+    if (loans != null && loans!.isNotEmpty) {
+      final first = loans!.first;
+      if (first is Map && first['type'] != null) {
+        return first['type'].toString();
+      }
+    }
+    return null;
+  }
 
   /// Effective date when the customer's loan was created / started.
   DateTime? get loanCreationDate {
@@ -75,10 +89,15 @@ class Customer {
     return createdAt;
   }
 
-  /// Day-of-the-week profile color based on when the loan was created:
+  /// Profile color: Teal for MONTHLY loans; otherwise day-of-the-week color:
   /// Mon: Pink, Tue: Green, Wed: Brown, Thu: Orange, Fri: Sky Blue, Sat: Red, Sun: Black
-  Color get dayColor => ProfileDayColor.forDateTime(loanCreationDate);
-  String get dayName => ProfileDayColor.dayName(loanCreationDate);
+  Color get dayColor => ProfileDayColor.forDateTime(
+        loanCreationDate,
+        loanType: effectiveLoanType,
+      );
+  String get dayName => effectiveLoanType?.toUpperCase() == 'MONTHLY'
+      ? 'Monthly • ${ProfileDayColor.dayName(loanCreationDate)}'
+      : ProfileDayColor.dayName(loanCreationDate);
   String get shortDay => ProfileDayColor.shortDay(loanCreationDate);
 
   factory Customer.fromJson(Map<String, dynamic> json) => Customer(
@@ -105,6 +124,7 @@ class Customer {
         loanNumber: json['loanNumber'] as String?,
         activeLoanNumber: json['activeLoanNumber'] as String?,
         loanStatus: json['loanStatus'] as String?,
+        loanType: json['loanType'] as String?,
         loans: json['loans'] as List<dynamic>?,
         loanStartDate: json['loanStartDate'] != null ? DateTime.tryParse(json['loanStartDate'].toString()) : null,
         loanCreatedAt: json['loanCreatedAt'] != null ? DateTime.tryParse(json['loanCreatedAt'].toString()) : null,

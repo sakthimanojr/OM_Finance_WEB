@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Day-of-the-week profile colors as requested:
+/// Day-of-the-week profile colors (and distinct color for Monthly loans):
+/// - Monthly loans: Teal
 /// - Monday: Pink
 /// - Tuesday: Green
 /// - Wednesday: Brown
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 class ProfileDayColor {
   ProfileDayColor._();
 
+  static const Color monthly = Color(0xFF00897B);   // Teal (Monthly loan)
   static const Color monday = Color(0xFFE91E63);    // Pink
   static const Color tuesday = Color(0xFF2E7D32);   // Green
   static const Color wednesday = Color(0xFF795548); // Brown
@@ -19,8 +21,12 @@ class ProfileDayColor {
   static const Color saturday = Color(0xFFE53935);  // Red
   static const Color sunday = Color(0xFF212121);    // Black
 
-  /// Resolves the color based on the given [DateTime]'s day of the week.
-  static Color forDateTime(DateTime? dateTime) {
+  /// Resolves the profile color. Monthly loans use a dedicated [monthly] color;
+  /// otherwise resolves based on the given [DateTime]'s day of the week.
+  static Color forDateTime(DateTime? dateTime, {String? loanType}) {
+    if (loanType != null && loanType.toUpperCase() == 'MONTHLY') {
+      return monthly;
+    }
     if (dateTime == null) return monday;
     switch (dateTime.weekday) {
       case DateTime.monday:

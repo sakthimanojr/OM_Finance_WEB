@@ -411,8 +411,10 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
                           final isSelected = _selectedLoanIds.contains(loan.id);
                           final pendingAmt = _calculatePendingAmount(loan);
                           final pendingCount = _calculatePendingDuesCount(loan);
-                          final dayColor = ProfileDayColor.forDateTime(loan.startDate);
-                          final dayName = ProfileDayColor.dayName(loan.startDate);
+                          final dayColor = ProfileDayColor.forDateTime(loan.startDate, loanType: loan.type);
+                          final dayName = loan.type.toUpperCase() == 'MONTHLY'
+                              ? 'Monthly • ${ProfileDayColor.dayName(loan.startDate)}'
+                              : ProfileDayColor.dayName(loan.startDate);
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 10),
