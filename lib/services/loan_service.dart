@@ -170,6 +170,7 @@ class LoanService {
     required List<String> loanIds,
     String paymentMethod = 'BANK_TRANSFER',
     DateTime? paidAt,
+    int? billNumber,
     String? remarks,
   }) async {
     try {
@@ -179,6 +180,7 @@ class LoanService {
           'loanIds': loanIds,
           'paymentMethod': paymentMethod,
           if (paidAt != null) 'paidAt': paidAt.toIso8601String(),
+          if (billNumber != null) 'billNumber': billNumber,
           if (remarks != null) 'remarks': remarks,
         },
       );

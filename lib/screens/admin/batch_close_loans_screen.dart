@@ -8,6 +8,7 @@ import '../../core/widgets/state_views.dart';
 import '../../models/loan_model.dart';
 import '../../providers/closed_loan_provider.dart';
 import '../../providers/customer_provider.dart';
+import '../../providers/dashboard_provider.dart';
 import '../../providers/loan_provider.dart';
 
 class BatchCloseLoansScreen extends ConsumerStatefulWidget {
@@ -52,124 +53,29 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
       (sum, l) => sum + _calculatePendingAmount(l),
     );
 
-    final confirmed = await showDialog<bool>(
+    final service = ref.read(loanServiceProvider);
+    final dialogResult = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.account_balance, color: Colors.blue, size: 24),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Close Loans via Bank?',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'You are about to close ${loansToClose.length} loan(s).',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Total Amount:', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      Text(
-                        Formatters.currency(totalAmount),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppTheme.textDark),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Payment Method:', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'BANK_TRANSFER',
-                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Settlement Date:', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      Text(
-                        Formatters.date(DateTime.now()),
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              '• All pending dues will be marked as PAID today.\n• The full amount will be credited into Cash in Account in your Daily Daybook.\n• The loans will be marked as CLOSED.',
-              style: TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-            ),
-            child: const Text('Confirm & Close', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
+      builder: (ctx) => _BatchCloseConfirmDialog(
+        loansCount: loansToClose.length,
+        totalAmount: totalAmount,
+        fetchNextBillNumber: service.fetchNextBillNumber,
       ),
     );
 
-    if (confirmed != true) return;
+    if (dialogResult == null) return;
+
+    final selectedDate = dialogResult['paidAt'] as DateTime;
+    final selectedBillNo = dialogResult['billNumber'] as int?;
 
     setState(() => _isSubmitting = true);
     try {
-      final service = ref.read(loanServiceProvider);
       final ids = loansToClose.map((l) => l.id).toList();
       final result = await service.batchCloseLoans(
         loanIds: ids,
         paymentMethod: 'BANK_TRANSFER',
-        paidAt: DateTime.now(),
+        paidAt: selectedDate,
+        billNumber: selectedBillNo,
         remarks: 'Batch closed by admin via Bank Transfer',
       );
 
@@ -177,12 +83,17 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
       ref.invalidate(adminLoanListProvider);
       ref.invalidate(customerListProvider);
       ref.invalidate(closedLoanListProvider);
+      ref.invalidate(adminSummaryProvider);
+      for (final id in ids) {
+        ref.invalidate(loanDetailProvider(id));
+      }
 
       setState(() {
         _selectedLoanIds.removeAll(ids);
       });
 
       if (mounted) {
+        final billText = selectedBillNo != null ? ' • Bill #$selectedBillNo' : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppTheme.successColor,
@@ -194,7 +105,7 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Closed ${result['closedCount']} loan(s) • Total ${Formatters.currency(result['totalAmountSettled'])} added to Account!',
+                    'Closed ${result['closedCount']} loan(s) • Total ${Formatters.currency(result['totalAmountSettled'])}$billText added to Account!',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -709,6 +620,257 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _BatchCloseConfirmDialog extends StatefulWidget {
+  const _BatchCloseConfirmDialog({
+    required this.loansCount,
+    required this.totalAmount,
+    required this.fetchNextBillNumber,
+  });
+
+  final int loansCount;
+  final num totalAmount;
+  final Future<int> Function() fetchNextBillNumber;
+
+  @override
+  State<_BatchCloseConfirmDialog> createState() => _BatchCloseConfirmDialogState();
+}
+
+class _BatchCloseConfirmDialogState extends State<_BatchCloseConfirmDialog> {
+  final _billNumberController = TextEditingController();
+  DateTime _selectedDate = DateTime.now();
+  bool _isLoadingBillNo = true;
+  String? _billError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNextBillNumber();
+  }
+
+  Future<void> _loadNextBillNumber() async {
+    try {
+      final nextNo = await widget.fetchNextBillNumber();
+      if (!mounted) return;
+      setState(() {
+        if (_billNumberController.text.trim().isEmpty) {
+          _billNumberController.text = '$nextNo';
+          _billNumberController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _billNumberController.text.length),
+          );
+        }
+        _isLoadingBillNo = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_billNumberController.text.trim().isEmpty) {
+          _billNumberController.text = '651';
+        }
+        _isLoadingBillNo = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _billNumberController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      helpText: 'Select Settlement Date',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = DateTime(picked.year, picked.month, picked.day, 12, 0, 0);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateText =
+        '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}';
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.account_balance, color: Colors.blue, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              widget.loansCount == 1 ? 'Close Loan via Bank?' : 'Close Loans via Bank?',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'You are about to close ${widget.loansCount} loan${widget.loansCount == 1 ? '' : '(s)'}.',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Amount:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      Text(
+                        Formatters.currency(widget.totalAmount),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Payment Method:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'BANK_TRANSFER',
+                          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Editable Settlement Date
+            GestureDetector(
+              onTap: _pickDate,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade400),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_today_outlined, size: 18, color: AppTheme.primaryColor),
+                    const SizedBox(width: 10),
+                    const Text('Settlement Date', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                    const Spacer(),
+                    Text(
+                      dateText,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Editable Bill Number (applied to all closed dues in this batch)
+            TextField(
+              controller: _billNumberController,
+              keyboardType: TextInputType.number,
+              onChanged: (_) {
+                if (_billError != null) setState(() => _billError = null);
+              },
+              decoration: InputDecoration(
+                labelText: 'Bill Number *',
+                hintText: _isLoadingBillNo ? 'Fetching next bill #...' : 'Enter bill number',
+                helperText: 'Same bill number will be saved on all closed dues',
+                helperStyle: const TextStyle(fontSize: 11),
+                errorText: _billError,
+                prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
+                suffixIcon: _isLoadingBillNo
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : null,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '• All pending dues will be marked as PAID on the selected date with this bill number.\n• The full amount will be credited into Cash in Account in your Daily Daybook.\n• The loans will be marked as CLOSED.',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final billNo = int.tryParse(_billNumberController.text.trim());
+            if (billNo == null || billNo <= 0) {
+              setState(() => _billError = 'Enter a valid bill number');
+              return;
+            }
+            Navigator.of(context).pop({
+              'paidAt': _selectedDate,
+              'billNumber': billNo,
+            });
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primaryColor,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          ),
+          child: const Text(
+            'Confirm & Close',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 }
