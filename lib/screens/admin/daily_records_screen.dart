@@ -29,12 +29,8 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
   // Editable controllers
   final _openingBalanceBagCtrl = TextEditingController();
   final _openingBalanceBankCtrl = TextEditingController();
-  final _otherIncome1LabelCtrl = TextEditingController();
-  final _otherIncome1Ctrl = TextEditingController();
-  final _otherIncome2LabelCtrl = TextEditingController();
-  final _otherIncome2Ctrl = TextEditingController();
-  final _expensesBagCtrl = TextEditingController();
-  final _expensesBankCtrl = TextEditingController();
+  final List<_LedgerEntryItem> _otherIncomeItems = [];
+  final List<_LedgerEntryItem> _expenseItems = [];
   final _notesCtrl = TextEditingController();
 
   @override
@@ -43,16 +39,19 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     _loadRecord();
   }
 
+  void _disposeEntryList(List<_LedgerEntryItem> items) {
+    for (final item in items) {
+      item.dispose();
+    }
+    items.clear();
+  }
+
   @override
   void dispose() {
     _openingBalanceBagCtrl.dispose();
     _openingBalanceBankCtrl.dispose();
-    _otherIncome1LabelCtrl.dispose();
-    _otherIncome1Ctrl.dispose();
-    _otherIncome2LabelCtrl.dispose();
-    _otherIncome2Ctrl.dispose();
-    _expensesBagCtrl.dispose();
-    _expensesBankCtrl.dispose();
+    _disposeEntryList(_otherIncomeItems);
+    _disposeEntryList(_expenseItems);
     _notesCtrl.dispose();
     super.dispose();
   }
@@ -105,18 +104,96 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     _openingBalanceBagCtrl.text = bagOpening.toStringAsFixed(2);
     _openingBalanceBankCtrl.text = bankOpening.toStringAsFixed(2);
 
-    final bagExpenses = (data['expensesBag'] as num? ?? data['expenses'] as num? ?? 0).toDouble();
-    final bankExpenses = (data['expensesBank'] as num? ?? 0).toDouble();
-    _expensesBagCtrl.text = bagExpenses.toStringAsFixed(2);
-    _expensesBankCtrl.text = bankExpenses.toStringAsFixed(2);
+    _disposeEntryList(_otherIncomeItems);
+    final rawIncomes = data['otherIncomeDetails'] as List<dynamic>?;
+    if (rawIncomes != null && rawIncomes.isNotEmpty) {
+      for (final raw in rawIncomes) {
+        if (raw is Map) {
+          _otherIncomeItems.add(_LedgerEntryItem(
+            label: (raw['label'] ?? '').toString(),
+            amount: (raw['amount'] as num? ?? 0).toDouble(),
+            channel: _normalizeChannel(raw['channel']?.toString()),
+          ));
+        }
+      }
+    } else {
+      final inc1Label = data['otherIncome1Label'] as String? ?? '';
+      final inc1Amt = (data['otherIncome1Amount'] as num? ?? 0).toDouble();
+      final inc2Label = data['otherIncome2Label'] as String? ?? '';
+      final inc2Amt = (data['otherIncome2Amount'] as num? ?? 0).toDouble();
+      if (inc1Amt > 0 || inc1Label.isNotEmpty) {
+        _otherIncomeItems.add(_LedgerEntryItem(
+          label: inc1Label,
+          amount: inc1Amt,
+          channel: 'BAG',
+        ));
+      }
+      if (inc2Amt > 0 || inc2Label.isNotEmpty) {
+        _otherIncomeItems.add(_LedgerEntryItem(
+          label: inc2Label,
+          amount: inc2Amt,
+          channel: 'ACCOUNT',
+        ));
+      }
+    }
+    if (_otherIncomeItems.isEmpty) {
+      _otherIncomeItems.add(_LedgerEntryItem(channel: 'BAG'));
+    }
 
-    _otherIncome1LabelCtrl.text = data['otherIncome1Label'] as String? ?? '';
-    _otherIncome1Ctrl.text =
-        (data['otherIncome1Amount'] as num? ?? 0).toStringAsFixed(2);
-    _otherIncome2LabelCtrl.text = data['otherIncome2Label'] as String? ?? '';
-    _otherIncome2Ctrl.text =
-        (data['otherIncome2Amount'] as num? ?? 0).toStringAsFixed(2);
+    _disposeEntryList(_expenseItems);
+    final rawExpenses = data['expensesDetails'] as List<dynamic>?;
+    if (rawExpenses != null && rawExpenses.isNotEmpty) {
+      for (final raw in rawExpenses) {
+        if (raw is Map) {
+          _expenseItems.add(_LedgerEntryItem(
+            label: (raw['label'] ?? '').toString(),
+            amount: (raw['amount'] as num? ?? 0).toDouble(),
+            channel: _normalizeChannel(raw['channel']?.toString()),
+          ));
+        }
+      }
+    } else {
+      final bagExpenses =
+          (data['expensesBag'] as num? ?? data['expenses'] as num? ?? 0).toDouble();
+      final bankExpenses = (data['expensesBank'] as num? ?? 0).toDouble();
+      if (bagExpenses > 0) {
+        _expenseItems.add(_LedgerEntryItem(
+          label: 'Cash Expense',
+          amount: bagExpenses,
+          channel: 'BAG',
+        ));
+      }
+      if (bankExpenses > 0) {
+        _expenseItems.add(_LedgerEntryItem(
+          label: 'Account Expense',
+          amount: bankExpenses,
+          channel: 'ACCOUNT',
+        ));
+      }
+    }
+    if (_expenseItems.isEmpty) {
+      _expenseItems.add(_LedgerEntryItem(channel: 'BAG'));
+    }
+
     _notesCtrl.text = data['notes'] as String? ?? '';
+  }
+
+  static String _normalizeChannel(String? ch) {
+    final s = (ch ?? '').toUpperCase();
+    return (s == 'ACCOUNT' || s == 'BANK' || s == 'BANK_TRANSFER') ? 'ACCOUNT' : 'BAG';
+  }
+
+  ({double bag, double bank}) _sumByChannel(List<_LedgerEntryItem> items) {
+    double bag = 0;
+    double bank = 0;
+    for (final item in items) {
+      if (item.channel == 'ACCOUNT') {
+        bank += item.amount;
+      } else {
+        bag += item.amount;
+      }
+    }
+    return (bag: bag, bank: bank);
   }
 
   /// Computes the live closing balance breakdown from current form inputs + auto-computed fields
@@ -139,14 +216,16 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     final loanPrincipalBank =
         (_record?['loansGivenPrincipalBank'] as num? ?? 0).toDouble();
 
-    final otherIncome1 = double.tryParse(_otherIncome1Ctrl.text) ?? 0; // Assigned to Bag
-    final otherIncome2 = double.tryParse(_otherIncome2Ctrl.text) ?? 0; // Assigned to Bank
+    final otherIncomeSums = _sumByChannel(_otherIncomeItems);
+    final otherIncomeBag = otherIncomeSums.bag;
+    final otherIncomeBank = otherIncomeSums.bank;
 
-    final expensesBag = double.tryParse(_expensesBagCtrl.text) ?? 0;
-    final expensesBank = double.tryParse(_expensesBankCtrl.text) ?? 0;
+    final expenseSums = _sumByChannel(_expenseItems);
+    final expensesBag = expenseSums.bag;
+    final expensesBank = expenseSums.bank;
 
-    final closingBag = openingBag + billIncomeBag + loanIncomeBag + otherIncome1 - loanPrincipalBag - expensesBag;
-    final closingBank = openingBank + billIncomeBank + loanIncomeBank + otherIncome2 - loanPrincipalBank - expensesBank;
+    final closingBag = openingBag + billIncomeBag + loanIncomeBag + otherIncomeBag - loanPrincipalBag - expensesBag;
+    final closingBank = openingBank + billIncomeBank + loanIncomeBank + otherIncomeBank - loanPrincipalBank - expensesBank;
     final totalClosing = closingBag + closingBank;
 
     return {
@@ -165,8 +244,9 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
       'expensesBag': expensesBag,
       'expensesBank': expensesBank,
       'totalExpenses': expensesBag + expensesBank,
-      'otherIncome1': otherIncome1,
-      'otherIncome2': otherIncome2,
+      'otherIncome1': otherIncomeBag,
+      'otherIncome2': otherIncomeBank,
+      'otherIncomeTotal': otherIncomeBag + otherIncomeBank,
       'closingBag': closingBag,
       'closingBank': closingBank,
       'totalClosing': totalClosing,
@@ -179,8 +259,26 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
       final record = _record;
       final openingBag = double.tryParse(_openingBalanceBagCtrl.text) ?? 0;
       final openingBank = double.tryParse(_openingBalanceBankCtrl.text) ?? 0;
-      final expensesBag = double.tryParse(_expensesBagCtrl.text) ?? 0;
-      final expensesBank = double.tryParse(_expensesBankCtrl.text) ?? 0;
+
+      final cleanOtherIncomes = _otherIncomeItems
+          .map((e) => e.toJson())
+          .where((e) => (e['amount'] as double) > 0 || (e['label'] as String).isNotEmpty)
+          .toList();
+      final otherSums = _sumByChannel(_otherIncomeItems);
+      final bagIncomeLabels = _otherIncomeItems
+          .where((e) => e.channel != 'ACCOUNT' && e.labelCtrl.text.trim().isNotEmpty)
+          .map((e) => e.labelCtrl.text.trim())
+          .join(', ');
+      final bankIncomeLabels = _otherIncomeItems
+          .where((e) => e.channel == 'ACCOUNT' && e.labelCtrl.text.trim().isNotEmpty)
+          .map((e) => e.labelCtrl.text.trim())
+          .join(', ');
+
+      final cleanExpenses = _expenseItems
+          .map((e) => e.toJson())
+          .where((e) => (e['amount'] as double) > 0 || (e['label'] as String).isNotEmpty)
+          .toList();
+      final expenseSums = _sumByChannel(_expenseItems);
 
       await _service.saveRecord({
         'date': _dateKey(_selectedDate),
@@ -190,13 +288,15 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
         'billIncomeBag': record?['autoBillIncomeBag'] ?? 0,
         'billIncomeBank': record?['autoBillIncomeBank'] ?? 0,
         'billIncome': record?['autoBillIncome'] ?? 0,
-        'otherIncome1Label': _otherIncome1LabelCtrl.text.trim(),
-        'otherIncome1Amount': double.tryParse(_otherIncome1Ctrl.text) ?? 0,
-        'otherIncome2Label': _otherIncome2LabelCtrl.text.trim(),
-        'otherIncome2Amount': double.tryParse(_otherIncome2Ctrl.text) ?? 0,
-        'expensesBag': expensesBag,
-        'expensesBank': expensesBank,
-        'expenses': expensesBag + expensesBank,
+        'otherIncome1Label': bagIncomeLabels,
+        'otherIncome1Amount': otherSums.bag,
+        'otherIncome2Label': bankIncomeLabels,
+        'otherIncome2Amount': otherSums.bank,
+        'otherIncomeDetails': cleanOtherIncomes,
+        'expensesBag': expenseSums.bag,
+        'expensesBank': expenseSums.bank,
+        'expenses': expenseSums.bag + expenseSums.bank,
+        'expensesDetails': cleanExpenses,
         'loansGivenCount': record?['loansGivenCount'] ?? 0,
         'loansGivenPrincipalBag': record?['loansGivenPrincipalBag'] ?? 0,
         'loansGivenPrincipalBank': record?['loansGivenPrincipalBank'] ?? 0,
@@ -649,105 +749,18 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Other Income 1 (Cash in Bag)
-        _buildInputCard(
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.add_circle_outline,
-                        color: Colors.orange, size: 16),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('Other Income 1 (Added to Cash in Bag)',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: AppTheme.textDark)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: _buildTextField(
-                      controller: _otherIncome1LabelCtrl,
-                      label: 'Description',
-                      icon: Icons.label_outline,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _otherIncome1Ctrl,
-                      label: 'Amount (₹)',
-                      icon: Icons.currency_rupee,
-                      isNumeric: true,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // Other Income 2 (Cash in Account)
-        _buildInputCard(
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.teal.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.add_circle_outline,
-                        color: Colors.teal, size: 16),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('Other Income 2 (Added to Account)',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: AppTheme.textDark)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: _buildTextField(
-                      controller: _otherIncome2LabelCtrl,
-                      label: 'Description',
-                      icon: Icons.label_outline,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _otherIncome2Ctrl,
-                      label: 'Amount (₹)',
-                      icon: Icons.currency_rupee,
-                      isNumeric: true,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        // Other Incomes (with Cash in Bag / Account selector per entry)
+        _buildChannelEntrySection(
+          title: 'Other Incomes',
+          subtitle: 'Select Cash in Bag or Account where money came',
+          icon: Icons.add_circle_outline,
+          accentColor: AppTheme.successColor,
+          items: _otherIncomeItems,
+          bagTotal: balances['otherIncome1'] ?? 0,
+          bankTotal: balances['otherIncome2'] ?? 0,
+          isExpense: false,
+          sourceLabel: 'Came into:',
+          descriptionHint: 'Income source (e.g. dhanush vv)',
         ),
         const SizedBox(height: 16),
 
@@ -847,65 +860,18 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Day-to-day Expenses (Cash in Bag & Bank Account)
-        _buildInputCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.errorColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.receipt_long_outlined,
-                        color: AppTheme.errorColor, size: 16),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('Day-to-Day Expenses',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: AppTheme.textDark)),
-                  const Spacer(),
-                  Text(
-                    '- ${Formatters.currency(balances['totalExpenses'] ?? 0)}',
-                    style: const TextStyle(
-                      color: AppTheme.errorColor,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _expensesBagCtrl,
-                      label: 'From Cash in Bag (₹)',
-                      icon: Icons.wallet_outlined,
-                      isNumeric: true,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildTextField(
-                      controller: _expensesBankCtrl,
-                      label: 'From Account (₹)',
-                      icon: Icons.account_balance_outlined,
-                      isNumeric: true,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        // Day-to-day Expenses (with Cash in Bag / Account selector per entry)
+        _buildChannelEntrySection(
+          title: 'Day-to-Day Expenses',
+          subtitle: 'Select Cash in Bag or Account from which money was spent',
+          icon: Icons.receipt_long_outlined,
+          accentColor: AppTheme.errorColor,
+          items: _expenseItems,
+          bagTotal: balances['expensesBag'] ?? 0,
+          bankTotal: balances['expensesBank'] ?? 0,
+          isExpense: true,
+          sourceLabel: 'Spent from:',
+          descriptionHint: 'Expense reason (e.g. Petrol, Tea)',
         ),
         const SizedBox(height: 16),
 
@@ -1200,14 +1166,14 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
             color: AppTheme.successColor,
           ),
 
-          if (otherIncome1 > 0 || otherIncome2 > 0)
-            _summaryRowWithBreakdown(
-              label: '+ Other Incomes',
-              total: otherIncome1 + otherIncome2,
-              bag: otherIncome1,
-              bank: otherIncome2,
-              color: AppTheme.successColor,
-            ),
+          // Other Incomes
+          _summaryRowWithBreakdown(
+            label: '+ Other Incomes',
+            total: otherIncome1 + otherIncome2,
+            bag: otherIncome1,
+            bank: otherIncome2,
+            color: AppTheme.successColor,
+          ),
 
           // Loans Given Principal
           _summaryRowWithBreakdown(
@@ -1514,22 +1480,245 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     );
   }
 
+  Widget _buildChannelEntrySection({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+    required List<_LedgerEntryItem> items,
+    required double bagTotal,
+    required double bankTotal,
+    required bool isExpense,
+    required String sourceLabel,
+    required String descriptionHint,
+  }) {
+    final total = bagTotal + bankTotal;
+    final prefix = isExpense ? '- ' : '+ ';
+
+    return _buildInputCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: accentColor, size: 16),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$prefix${Formatters.currency(total)}',
+                style: TextStyle(
+                  color: accentColor,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _loanSummaryChip(
+                'Bag: $prefix${Formatters.currency(bagTotal)}',
+                Colors.teal,
+              ),
+              _loanSummaryChip(
+                'Account: $prefix${Formatters.currency(bankTotal)}',
+                Colors.indigo,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...List.generate(items.length, (idx) {
+            final item = items[idx];
+            final isBank = item.channel == 'ACCOUNT';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceLight,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: _buildTextField(
+                          controller: item.labelCtrl,
+                          label: descriptionHint,
+                          icon: Icons.label_outline,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildTextField(
+                          controller: item.amountCtrl,
+                          label: 'Amount (₹)',
+                          hintText: '0.00',
+                          icon: Icons.currency_rupee,
+                          isNumeric: true,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      if (items.length > 1)
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                          tooltip: 'Remove',
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.only(left: 6),
+                          onPressed: () {
+                            setState(() {
+                              final removed = items.removeAt(idx);
+                              removed.dispose();
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text(
+                        sourceLabel,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _channelChoiceChip(
+                        label: 'Cash in Bag',
+                        icon: Icons.wallet_outlined,
+                        selected: !isBank,
+                        color: Colors.teal,
+                        onTap: () => setState(() => item.channel = 'BAG'),
+                      ),
+                      const SizedBox(width: 6),
+                      _channelChoiceChip(
+                        label: 'Account',
+                        icon: Icons.account_balance_outlined,
+                        selected: isBank,
+                        color: Colors.indigo,
+                        onTap: () => setState(() => item.channel = 'ACCOUNT'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => items.add(_LedgerEntryItem(channel: 'BAG'))),
+              icon: Icon(Icons.add_circle_outline, size: 16, color: accentColor),
+              label: Text(
+                isExpense ? 'Add Another Expense' : 'Add Another Income',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentColor),
+              ),
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _channelChoiceChip({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.14) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? color : Colors.grey.shade300,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: selected ? color : AppTheme.textMuted),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? color : AppTheme.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
     required IconData icon,
+    String? hintText,
     bool isNumeric = false,
     int maxLines = 1,
     void Function(String)? onChanged,
   }) {
     return TextField(
       controller: controller,
-      keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
+      keyboardType: isNumeric
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
       maxLines: maxLines,
       onChanged: onChanged,
       style: const TextStyle(fontSize: 13, color: AppTheme.textDark),
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
+        hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
         labelStyle: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
         prefixIcon: Icon(icon, size: 16, color: AppTheme.textMuted),
         isDense: true,
@@ -1586,5 +1775,33 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
     } catch (_) {
       return '';
     }
+  }
+}
+
+class _LedgerEntryItem {
+  _LedgerEntryItem({
+    String label = '',
+    double amount = 0,
+    this.channel = 'BAG',
+  })  : labelCtrl = TextEditingController(text: label),
+        amountCtrl = TextEditingController(
+          text: amount > 0 ? amount.toStringAsFixed(2) : '',
+        );
+
+  final TextEditingController labelCtrl;
+  final TextEditingController amountCtrl;
+  String channel; // 'BAG' or 'ACCOUNT'
+
+  double get amount => double.tryParse(amountCtrl.text.trim()) ?? 0;
+
+  Map<String, dynamic> toJson() => {
+        'label': labelCtrl.text.trim(),
+        'amount': amount,
+        'channel': channel,
+      };
+
+  void dispose() {
+    labelCtrl.dispose();
+    amountCtrl.dispose();
   }
 }
