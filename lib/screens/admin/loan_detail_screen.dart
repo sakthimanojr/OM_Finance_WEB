@@ -102,34 +102,49 @@ class LoanDetailScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      loan.type.replaceAll('_', ' '),
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
-                                    if (loan.loanNumber != null)
+                                    if (loan.customerName != null)
                                       Text(
-                                        'Loan #${loan.loanNumber}',
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.7,
-                                          ),
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 14,
+                                        loan.customerName!,
+                                        style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                          letterSpacing: 0.2,
                                         ),
                                       ),
+                                    if (loan.loanNumber != null) ...[
+                                      if (loan.customerName != null)
+                                        const SizedBox(height: 2),
+                                      Text(
+                                        'Loan #${loan.loanNumber}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 20,
+                                          letterSpacing: 0.2,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      loan.type.replaceAll('_', ' '),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white.withValues(alpha: 0.72),
+                                        letterSpacing: 0.4,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -150,31 +165,28 @@ class LoanDetailScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          if (loan.customerName != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              loan.customerName!,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.65),
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
                           const SizedBox(height: 20),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              _WhiteStatCol(
-                                'Principal',
-                                Formatters.currency(loan.principal),
+                              Expanded(
+                                child: _WhiteStatCol(
+                                  'Principal',
+                                  Formatters.currency(loan.principal),
+                                ),
                               ),
-                              _WhiteStatCol(
-                                'Collected',
-                                Formatters.currency(loan.totalCollection),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _WhiteStatCol(
+                                  'Collected',
+                                  Formatters.currency(loan.totalCollection),
+                                ),
                               ),
-                              _WhiteStatCol(
-                                'Outstanding',
-                                Formatters.currency(loan.outstandingAmount),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _WhiteStatCol(
+                                  'Outstanding',
+                                  Formatters.currency(loan.outstandingAmount),
+                                ),
                               ),
                             ],
                           ),
@@ -996,12 +1008,16 @@ class _WhiteStatCol extends StatelessWidget {
           style: const TextStyle(color: Colors.white60, fontSize: 11),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+            ),
           ),
         ),
       ],
