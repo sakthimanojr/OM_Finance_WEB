@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/state_views.dart';
@@ -157,6 +158,7 @@ class _TodaysDuesTab extends ConsumerWidget {
                           '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}',
                       amount: Formatters.currency(due.amount),
                       status: due.status,
+                      phoneNumber: due.customerPhone,
                       borderColor: AppTheme.accentColor.withValues(alpha: 0.08),
                       onTap: () => context.push('/admin/loans/${due.loanId}'),
                     );
@@ -211,6 +213,7 @@ class _DuesByCustomerTab extends ConsumerWidget {
                 phone: loanNumber != null && loanNumber.isNotEmpty
                     ? 'Loan #$loanNumber • $customerPhone'
                     : customerPhone,
+                callPhone: customerPhone,
                 pendingCount: pendingCount,
                 totalAmount: totalAmount,
                 onTap: () {
@@ -305,6 +308,7 @@ class _OverdueDuesTab extends ConsumerWidget {
                       isThreeLine: true,
                       amount: Formatters.currency(due.amount),
                       status: due.status,
+                      phoneNumber: due.customerPhone,
                       borderColor: AppTheme.errorColor.withValues(alpha: 0.12),
                       onTap: () => context.push('/admin/loans/${due.loanId}'),
                     );
@@ -330,6 +334,7 @@ class _DueListItem extends StatefulWidget {
     required this.amount,
     required this.status,
     required this.onTap,
+    this.phoneNumber,
     this.borderColor,
     this.isThreeLine = false,
   });
@@ -340,6 +345,7 @@ class _DueListItem extends StatefulWidget {
   final String amount;
   final String status;
   final VoidCallback onTap;
+  final String? phoneNumber;
   final Color? borderColor;
   final bool isThreeLine;
 
@@ -374,7 +380,7 @@ class _DueListItemState extends State<_DueListItem>
   Widget build(BuildContext context) {
     return GestureDetector(
       onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) {
+      onTap: () {
         _ctrl.reverse();
         widget.onTap();
       },
@@ -426,26 +432,33 @@ class _DueListItemState extends State<_DueListItem>
               style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
             ),
             isThreeLine: widget.isThreeLine,
-            trailing: SizedBox(
-              width: 90,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    widget.amount,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: AppTheme.textDark,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  StatusBadge(status: widget.status),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.phoneNumber != null &&
+                    widget.phoneNumber!.trim().isNotEmpty) ...[
+                  _CallEmojiButton(phone: widget.phoneNumber!),
+                  const SizedBox(width: 8),
                 ],
-              ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      widget.amount,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: AppTheme.textDark,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    StatusBadge(status: widget.status),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -460,12 +473,14 @@ class _CustomerGroupItem extends StatefulWidget {
   const _CustomerGroupItem({
     required this.name,
     required this.phone,
+    required this.callPhone,
     required this.pendingCount,
     required this.totalAmount,
     required this.onTap,
   });
   final String name;
   final String phone;
+  final String callPhone;
   final int pendingCount;
   final num totalAmount;
   final VoidCallback onTap;
@@ -501,7 +516,7 @@ class _CustomerGroupItemState extends State<_CustomerGroupItem>
   Widget build(BuildContext context) {
     return GestureDetector(
       onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) {
+      onTap: () {
         _ctrl.reverse();
         widget.onTap();
       },
@@ -559,36 +574,102 @@ class _CustomerGroupItemState extends State<_CustomerGroupItem>
               widget.phone,
               style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
             ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  Formatters.currency(widget.totalAmount),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    color: AppTheme.errorColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppTheme.errorColor.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${widget.pendingCount} dues',
-                    style: const TextStyle(
-                      color: AppTheme.errorColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                if (widget.callPhone.trim().isNotEmpty) ...[
+                  _CallEmojiButton(phone: widget.callPhone),
+                  const SizedBox(width: 8),
+                ],
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      Formatters.currency(widget.totalAmount),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: AppTheme.errorColor,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppTheme.errorColor.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${widget.pendingCount} dues',
+                        style: const TextStyle(
+                          color: AppTheme.errorColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CallEmojiButton extends StatelessWidget {
+  const _CallEmojiButton({required this.phone});
+  final String phone;
+
+  Future<void> _launchCall(BuildContext context) async {
+    final cleaned = phone.replaceAll(RegExp(r'\s+'), '');
+    if (cleaned.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: cleaned);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open dialer for $cleaned')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open dialer for $cleaned')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Call $phone',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _launchCall(context),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.successColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppTheme.successColor.withValues(alpha: 0.35),
+              ),
+            ),
+            child: const Text(
+              '📞',
+              style: TextStyle(fontSize: 15),
             ),
           ),
         ),
