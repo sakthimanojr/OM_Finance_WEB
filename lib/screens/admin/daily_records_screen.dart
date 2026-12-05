@@ -22,6 +22,8 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
 
   // UI state
   bool _billIncomeExpanded = false;
+  bool _otherIncomeExpanded = false;
+  bool _expensesExpanded = false;
 
   // Minimum browsable date — no history before Dec 1 2026
   static final DateTime _minDate = DateTime(2026, 12, 1);
@@ -749,16 +751,31 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Other Incomes (with Cash in Bag / Account selector per entry)
+        // Other Incomes (collapsible like Bill Income, with + button to add multiple)
         _buildChannelEntrySection(
           title: 'Other Incomes',
           subtitle: 'Select Cash in Bag or Account where money came',
+          detailsTitle: 'Income Details',
           icon: Icons.add_circle_outline,
           accentColor: AppTheme.successColor,
           items: _otherIncomeItems,
           bagTotal: balances['otherIncome1'] ?? 0,
           bankTotal: balances['otherIncome2'] ?? 0,
           isExpense: false,
+          isExpanded: _otherIncomeExpanded,
+          onToggleExpand: () =>
+              setState(() => _otherIncomeExpanded = !_otherIncomeExpanded),
+          onAddPressed: () {
+            setState(() {
+              final hasOnlyBlankRow = _otherIncomeItems.length == 1 &&
+                  _otherIncomeItems.first.amount == 0 &&
+                  _otherIncomeItems.first.labelCtrl.text.trim().isEmpty;
+              if (_otherIncomeExpanded || !hasOnlyBlankRow) {
+                _otherIncomeItems.add(_LedgerEntryItem(channel: 'BAG'));
+              }
+              _otherIncomeExpanded = true;
+            });
+          },
           sourceLabel: 'Came into:',
           descriptionHint: 'Income source (e.g. dhanush vv)',
         ),
@@ -860,16 +877,31 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Day-to-day Expenses (with Cash in Bag / Account selector per entry)
+        // Day-to-day Expenses (collapsible like Bill Income, with + button to add multiple)
         _buildChannelEntrySection(
           title: 'Day-to-Day Expenses',
           subtitle: 'Select Cash in Bag or Account from which money was spent',
+          detailsTitle: 'Expense Details',
           icon: Icons.receipt_long_outlined,
           accentColor: AppTheme.errorColor,
           items: _expenseItems,
           bagTotal: balances['expensesBag'] ?? 0,
           bankTotal: balances['expensesBank'] ?? 0,
           isExpense: true,
+          isExpanded: _expensesExpanded,
+          onToggleExpand: () =>
+              setState(() => _expensesExpanded = !_expensesExpanded),
+          onAddPressed: () {
+            setState(() {
+              final hasOnlyBlankRow = _expenseItems.length == 1 &&
+                  _expenseItems.first.amount == 0 &&
+                  _expenseItems.first.labelCtrl.text.trim().isEmpty;
+              if (_expensesExpanded || !hasOnlyBlankRow) {
+                _expenseItems.add(_LedgerEntryItem(channel: 'BAG'));
+              }
+              _expensesExpanded = true;
+            });
+          },
           sourceLabel: 'Spent from:',
           descriptionHint: 'Expense reason (e.g. Petrol, Tea)',
         ),
@@ -1483,17 +1515,24 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
   Widget _buildChannelEntrySection({
     required String title,
     required String subtitle,
+    required String detailsTitle,
     required IconData icon,
     required Color accentColor,
     required List<_LedgerEntryItem> items,
     required double bagTotal,
     required double bankTotal,
     required bool isExpense,
+    required bool isExpanded,
+    required VoidCallback onToggleExpand,
+    required VoidCallback onAddPressed,
     required String sourceLabel,
     required String descriptionHint,
   }) {
     final total = bagTotal + bankTotal;
     final prefix = isExpense ? '- ' : '+ ';
+    final activeCount = items
+        .where((i) => i.amount > 0 || i.labelCtrl.text.trim().isNotEmpty)
+        .length;
 
     return _buildInputCard(
       child: Column(
@@ -1529,131 +1568,185 @@ class _DailyRecordsScreenState extends State<DailyRecordsScreen> {
                   ],
                 ),
               ),
-              Text(
-                '$prefix${Formatters.currency(total)}',
-                style: TextStyle(
-                  color: accentColor,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '$prefix${Formatters.currency(total)}',
+                    style: TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    'Bag: $prefix${Formatters.currency(bagTotal)} • Account: $prefix${Formatters.currency(bankTotal)}',
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: onAddPressed,
+                borderRadius: BorderRadius.circular(20),
+                child: Tooltip(
+                  message: isExpense ? 'Add expense entry' : 'Add income entry',
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                    ),
+                    child: Icon(Icons.add_rounded, size: 18, color: accentColor),
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              _loanSummaryChip(
-                'Bag: $prefix${Formatters.currency(bagTotal)}',
-                Colors.teal,
-              ),
-              _loanSummaryChip(
-                'Account: $prefix${Formatters.currency(bankTotal)}',
-                Colors.indigo,
-              ),
-            ],
-          ),
           const SizedBox(height: 10),
-          ...List.generate(items.length, (idx) {
-            final item = items[idx];
-            final isBank = item.channel == 'ACCOUNT';
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(10),
+          InkWell(
+            onTap: onToggleExpand,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: AppTheme.surfaceLight,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
+                color: accentColor.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: _buildTextField(
-                          controller: item.labelCtrl,
-                          label: descriptionHint,
-                          icon: Icons.label_outline,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildTextField(
-                          controller: item.amountCtrl,
-                          label: 'Amount (₹)',
-                          hintText: '0.00',
-                          icon: Icons.currency_rupee,
-                          isNumeric: true,
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      if (items.length > 1)
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
-                          tooltip: 'Remove',
-                          constraints: const BoxConstraints(),
-                          padding: const EdgeInsets.only(left: 6),
-                          onPressed: () {
-                            setState(() {
-                              final removed = items.removeAt(idx);
-                              removed.dispose();
-                            });
-                          },
-                        ),
-                    ],
+                  Text(
+                    detailsTitle,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      color: AppTheme.textMuted,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        sourceLabel,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _channelChoiceChip(
-                        label: 'Cash in Bag',
-                        icon: Icons.wallet_outlined,
-                        selected: !isBank,
-                        color: Colors.teal,
-                        onTap: () => setState(() => item.channel = 'BAG'),
-                      ),
-                      const SizedBox(width: 6),
-                      _channelChoiceChip(
-                        label: 'Account',
-                        icon: Icons.account_balance_outlined,
-                        selected: isBank,
-                        color: Colors.indigo,
-                        onTap: () => setState(() => item.channel = 'ACCOUNT'),
-                      ),
-                    ],
+                  const SizedBox(width: 6),
+                  Text(
+                    '$activeCount entr${activeCount == 1 ? 'y' : 'ies'}',
+                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: AppTheme.textMuted,
+                    size: 18,
                   ),
                 ],
               ),
-            );
-          }),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => items.add(_LedgerEntryItem(channel: 'BAG'))),
-              icon: Icon(Icons.add_circle_outline, size: 16, color: accentColor),
-              label: Text(
-                isExpense ? 'Add Another Expense' : 'Add Another Income',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentColor),
-              ),
-              style: TextButton.styleFrom(
-                minimumSize: Size.zero,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
             ),
           ),
+          if (isExpanded) ...[
+            const SizedBox(height: 10),
+            ...List.generate(items.length, (idx) {
+              final item = items[idx];
+              final isBank = item.channel == 'ACCOUNT';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: _buildTextField(
+                            controller: item.labelCtrl,
+                            label: descriptionHint,
+                            icon: Icons.label_outline,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildTextField(
+                            controller: item.amountCtrl,
+                            label: 'Amount (₹)',
+                            hintText: '0.00',
+                            icon: Icons.currency_rupee,
+                            isNumeric: true,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        if (items.length > 1)
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                            tooltip: 'Remove',
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.only(left: 6),
+                            onPressed: () {
+                              setState(() {
+                                final removed = items.removeAt(idx);
+                                removed.dispose();
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(
+                          sourceLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _channelChoiceChip(
+                          label: 'Cash in Bag',
+                          icon: Icons.wallet_outlined,
+                          selected: !isBank,
+                          color: Colors.teal,
+                          onTap: () => setState(() => item.channel = 'BAG'),
+                        ),
+                        const SizedBox(width: 6),
+                        _channelChoiceChip(
+                          label: 'Account',
+                          icon: Icons.account_balance_outlined,
+                          selected: isBank,
+                          color: Colors.indigo,
+                          onTap: () => setState(() => item.channel = 'ACCOUNT'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => items.add(_LedgerEntryItem(channel: 'BAG'))),
+                icon: Icon(Icons.add_circle_outline, size: 16, color: accentColor),
+                label: Text(
+                  isExpense ? 'Add Another Expense' : 'Add Another Income',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentColor),
+                ),
+                style: TextButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
