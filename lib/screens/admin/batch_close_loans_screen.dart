@@ -54,19 +54,15 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
     );
 
     final service = ref.read(loanServiceProvider);
-    final dialogResult = await showDialog<Map<String, dynamic>>(
+    final selectedDate = await showDialog<DateTime>(
       context: context,
       builder: (ctx) => _BatchCloseConfirmDialog(
         loansCount: loansToClose.length,
         totalAmount: totalAmount,
-        fetchNextBillNumber: service.fetchNextBillNumber,
       ),
     );
 
-    if (dialogResult == null) return;
-
-    final selectedDate = dialogResult['paidAt'] as DateTime;
-    final selectedBillNo = dialogResult['billNumber'] as int?;
+    if (selectedDate == null) return;
 
     setState(() => _isSubmitting = true);
     try {
@@ -75,7 +71,6 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
         loanIds: ids,
         paymentMethod: 'BANK_TRANSFER',
         paidAt: selectedDate,
-        billNumber: selectedBillNo,
         remarks: 'Batch closed by admin via Bank Transfer',
       );
 
@@ -93,7 +88,6 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
       });
 
       if (mounted) {
-        final billText = selectedBillNo != null ? ' • Bill #$selectedBillNo' : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppTheme.successColor,
@@ -105,7 +99,7 @@ class _BatchCloseLoansScreenState extends ConsumerState<BatchCloseLoansScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Closed ${result['closedCount']} loan(s) • Total ${Formatters.currency(result['totalAmountSettled'])}$billText added to Account!',
+                    'Closed ${result['closedCount']} loan(s) • Total ${Formatters.currency(result['totalAmountSettled'])} added to Account!',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -628,58 +622,17 @@ class _BatchCloseConfirmDialog extends StatefulWidget {
   const _BatchCloseConfirmDialog({
     required this.loansCount,
     required this.totalAmount,
-    required this.fetchNextBillNumber,
   });
 
   final int loansCount;
   final num totalAmount;
-  final Future<int> Function() fetchNextBillNumber;
 
   @override
   State<_BatchCloseConfirmDialog> createState() => _BatchCloseConfirmDialogState();
 }
 
 class _BatchCloseConfirmDialogState extends State<_BatchCloseConfirmDialog> {
-  final _billNumberController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
-  bool _isLoadingBillNo = true;
-  String? _billError;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadNextBillNumber();
-  }
-
-  Future<void> _loadNextBillNumber() async {
-    try {
-      final nextNo = await widget.fetchNextBillNumber();
-      if (!mounted) return;
-      setState(() {
-        if (_billNumberController.text.trim().isEmpty) {
-          _billNumberController.text = '$nextNo';
-          _billNumberController.selection = TextSelection.fromPosition(
-            TextPosition(offset: _billNumberController.text.length),
-          );
-        }
-        _isLoadingBillNo = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (_billNumberController.text.trim().isEmpty) {
-          _billNumberController.text = '651';
-        }
-        _isLoadingBillNo = false;
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _billNumberController.dispose();
-    super.dispose();
-  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -804,38 +757,8 @@ class _BatchCloseConfirmDialogState extends State<_BatchCloseConfirmDialog> {
               ),
             ),
             const SizedBox(height: 12),
-
-            // Editable Bill Number (applied to all closed dues in this batch)
-            TextField(
-              controller: _billNumberController,
-              keyboardType: TextInputType.number,
-              onChanged: (_) {
-                if (_billError != null) setState(() => _billError = null);
-              },
-              decoration: InputDecoration(
-                labelText: 'Bill Number *',
-                hintText: _isLoadingBillNo ? 'Fetching next bill #...' : 'Enter bill number',
-                helperText: 'Same bill number will be saved on all closed dues',
-                helperStyle: const TextStyle(fontSize: 11),
-                errorText: _billError,
-                prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
-                suffixIcon: _isLoadingBillNo
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : null,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              ),
-            ),
-            const SizedBox(height: 12),
             const Text(
-              '• All pending dues will be marked as PAID on the selected date with this bill number.\n• The full amount will be credited into Cash in Account in your Daily Daybook.\n• The loans will be marked as CLOSED.',
+              '• All pending dues will be marked as PAID on the selected date.\n• The full amount will be credited into Cash in Account in your Daily Daybook.\n• The loans will be marked as CLOSED.',
               style: TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.4),
             ),
           ],
@@ -847,17 +770,7 @@ class _BatchCloseConfirmDialogState extends State<_BatchCloseConfirmDialog> {
           child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
         ),
         ElevatedButton(
-          onPressed: () {
-            final billNo = int.tryParse(_billNumberController.text.trim());
-            if (billNo == null || billNo <= 0) {
-              setState(() => _billError = 'Enter a valid bill number');
-              return;
-            }
-            Navigator.of(context).pop({
-              'paidAt': _selectedDate,
-              'billNumber': billNo,
-            });
-          },
+          onPressed: () => Navigator.of(context).pop(_selectedDate),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.primaryColor,
             minimumSize: Size.zero,

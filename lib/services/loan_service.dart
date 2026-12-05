@@ -15,29 +15,6 @@ class LoanService {
     }
   }
 
-  Future<int> fetchNextBillNumber() async {
-    try {
-      final response = await _dio.get('${ApiConstants.loans}/next-bill-number');
-      final raw = response.data['data']?['billNumber'];
-      if (raw is int) return raw;
-      if (raw is num) return raw.toInt();
-      return int.tryParse(raw?.toString() ?? '') ?? 651;
-    } on DioException catch (e) {
-      throw ApiException.fromDioError(e);
-    }
-  }
-
-  Future<void> updateDueBillNumber(String dueId, int? billNumber) async {
-    try {
-      await _dio.patch(
-        '${ApiConstants.loans}/due/$dueId/bill-number',
-        data: {'billNumber': billNumber},
-      );
-    } on DioException catch (e) {
-      throw ApiException.fromDioError(e);
-    }
-  }
-
   Future<List<Loan>> listLoans({String? customerId, String? status, String? type, int page = 1}) async {
     try {
       final response = await _dio.get(
@@ -170,7 +147,6 @@ class LoanService {
     required List<String> loanIds,
     String paymentMethod = 'BANK_TRANSFER',
     DateTime? paidAt,
-    int? billNumber,
     String? remarks,
   }) async {
     try {
@@ -180,7 +156,6 @@ class LoanService {
           'loanIds': loanIds,
           'paymentMethod': paymentMethod,
           if (paidAt != null) 'paidAt': paidAt.toIso8601String(),
-          if (billNumber != null) 'billNumber': billNumber,
           if (remarks != null) 'remarks': remarks,
         },
       );

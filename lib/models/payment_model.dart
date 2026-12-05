@@ -11,7 +11,6 @@ class Payment {
     this.paidAt,
     this.receiptId,
     this.receiptNumber,
-    this.billNumber,
     this.customerName,
     this.createdAt,
   });
@@ -27,7 +26,6 @@ class Payment {
   final DateTime? paidAt;
   final String? receiptId;
   final String? receiptNumber;
-  final int? billNumber;
   final String? customerName;
   final DateTime? createdAt;
 
@@ -47,7 +45,6 @@ class Payment {
       paidAt: json['paidAt'] != null ? DateTime.tryParse(json['paidAt']) : null,
       receiptId: receipt?['id'] as String?,
       receiptNumber: receipt?['receiptNumber'] as String?,
-      billNumber: receipt?['billNumber'] as int?,
       customerName: json['customer']?['name'] as String?,
       createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt']) : null,
     );

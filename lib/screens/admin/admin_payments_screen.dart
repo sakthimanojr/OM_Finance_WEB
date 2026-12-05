@@ -170,11 +170,9 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
                         ),
                         subtitle: Text(
                           '${payment.customerName ?? 'Unknown'} · ${payment.method.replaceAll('_', ' ')}\n'
-                          '${payment.billNumber != null ? 'Bill No: ${payment.billNumber} · ' : ''}'
                           '${Formatters.dateTime(payment.createdAt)}',
                           style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                         ),
-                        isThreeLine: payment.billNumber != null,
                         trailing: StatusBadge(status: payment.status),
                       ),
                     ),

@@ -112,10 +112,10 @@ class _MyPaymentsScreenState extends State<MyPaymentsScreen> {
                     ),
                     subtitle: Text(
                       '${payment.method} · ${payment.paidAt != null ? Formatters.dateTime(payment.paidAt) : 'Pending'}'
-                      '${payment.billNumber != null ? '\nBill: ${payment.billNumber} · Receipt: ${payment.receiptNumber}' : (payment.receiptNumber != null ? '\nReceipt: ${payment.receiptNumber}' : '')}',
+                      '${payment.receiptNumber != null ? '\nReceipt: ${payment.receiptNumber}' : ''}',
                       style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                     ),
-                    isThreeLine: payment.receiptNumber != null || payment.billNumber != null,
+                    isThreeLine: payment.receiptNumber != null,
                     trailing: hasReceipt
                         ? (isDownloading
                             ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))

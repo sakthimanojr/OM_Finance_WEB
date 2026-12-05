@@ -37,7 +37,7 @@ class PaymentService {
     }
   }
 
-  Future<Payment> confirmPayment(String paymentId, {String? upiRefNumber, DateTime? paidAt, int? billNumber}) async {
+  Future<Payment> confirmPayment(String paymentId, {String? upiRefNumber, DateTime? paidAt}) async {
     try {
       final response = await _dio.post(
         ApiConstants.paymentsConfirm,
@@ -46,7 +46,6 @@ class PaymentService {
           if (upiRefNumber != null) 'upiRefNumber': upiRefNumber,
           // Send ISO-8601 string so the backend can backdate paidAt/paidDate
           if (paidAt != null) 'paidAt': paidAt.toIso8601String(),
-          if (billNumber != null) 'billNumber': billNumber,
         },
       );
       final data = response.data['data'] as Map<String, dynamic>;

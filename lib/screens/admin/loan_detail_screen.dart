@@ -513,78 +513,14 @@ class LoanDetailScreen extends ConsumerWidget {
                                 due.dueNumber,
                               ),
                       ),
-                      // ── Paid due: show bill number + payment mode ──────────
-                      if (isPaid)
+                      // ── Paid due: show payment mode ─────────────────────────
+                      if (isPaid && payModeLabel != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: Row(
                             children: [
-                              // Bill Number chip
-                              GestureDetector(
-                                onTap: isSuperAdmin
-                                    ? () => _showEditBillNumberDialog(
-                                          context,
-                                          ref,
-                                          due.id,
-                                          loanId,
-                                          due.billNumber,
-                                        )
-                                    : null,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: due.billNumber != null
-                                        ? Colors.indigo.shade50
-                                        : Colors.grey.shade100,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: due.billNumber != null
-                                          ? Colors.indigo.shade200
-                                          : Colors.grey.shade300,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.receipt_long_outlined,
-                                        size: 12,
-                                        color: due.billNumber != null
-                                            ? Colors.indigo.shade600
-                                            : Colors.grey.shade500,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        due.billNumber != null
-                                            ? 'Bill #${due.billNumber}'
-                                            : 'No Bill',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: due.billNumber != null
-                                              ? Colors.indigo.shade700
-                                              : Colors.grey.shade500,
-                                        ),
-                                      ),
-                                      if (isSuperAdmin) ...[
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.edit_outlined,
-                                          size: 10,
-                                          color: Colors.indigo.shade400,
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
                               // Payment mode chip
-                              if (payModeLabel != null)
-                                Container(
+                              Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 4,
@@ -878,119 +814,6 @@ class LoanDetailScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _showEditBillNumberDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String dueId,
-    String loanId,
-    int? currentBillNumber,
-  ) async {
-    final controller = TextEditingController(
-      text: currentBillNumber != null ? '$currentBillNumber' : '',
-    );
-    bool isSubmitting = false;
-    String? error;
-
-    await showDialog(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.receipt_long_outlined, color: AppTheme.primaryColor),
-              SizedBox(width: 8),
-              Text(
-                'Edit Bill Number',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Enter the bill number for this due payment.',
-                style: TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: 'Bill Number',
-                  hintText: 'e.g. 42',
-                  prefixIcon: const Icon(Icons.receipt_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  errorText: error,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: isSubmitting
-                  ? null
-                  : () async {
-                      final billNo = int.tryParse(controller.text.trim());
-                      if (billNo == null || billNo <= 0) {
-                        setDialogState(
-                          () => error = 'Enter a valid bill number',
-                        );
-                        return;
-                      }
-                      setDialogState(() {
-                        isSubmitting = true;
-                        error = null;
-                      });
-                      try {
-                        await LoanService().updateDueBillNumber(dueId, billNo);
-                        ref.invalidate(loanDetailProvider(loanId));
-                        if (context.mounted) {
-                          Navigator.pop(dialogCtx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Bill number updated to #$billNo'),
-                              backgroundColor: AppTheme.successColor,
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        setDialogState(() {
-                          isSubmitting = false;
-                          error = e.toString();
-                        });
-                      }
-                    },
-              child: isSubmitting
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _WhiteStatCol extends StatelessWidget {
@@ -1077,45 +900,12 @@ class _CollectPaymentSheet extends ConsumerStatefulWidget {
 class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
   String _method = 'CASH';
   final _refController = TextEditingController();
-  final _billNumberController = TextEditingController();
   bool _isProcessing = false;
-  bool _isLoadingBillNo = true;
   DateTime _paidDate = DateTime.now();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadNextBillNumber();
-  }
-
-  Future<void> _loadNextBillNumber() async {
-    try {
-      final nextNo = await LoanService().fetchNextBillNumber();
-      if (!mounted) return;
-      setState(() {
-        _isLoadingBillNo = false;
-        if (_billNumberController.text.trim().isEmpty) {
-          _billNumberController.text = '$nextNo';
-          _billNumberController.selection = TextSelection.fromPosition(
-            TextPosition(offset: _billNumberController.text.length),
-          );
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoadingBillNo = false;
-        if (_billNumberController.text.trim().isEmpty) {
-          _billNumberController.text = '651';
-        }
-      });
-    }
-  }
 
   @override
   void dispose() {
     _refController.dispose();
-    _billNumberController.dispose();
     super.dispose();
   }
 
@@ -1176,36 +966,6 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          // ── Bill Number (pre-filled with next consecutive bill, editable) ──
-          TextField(
-            controller: _billNumberController,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Bill Number *',
-              hintText: _isLoadingBillNo
-                  ? 'Fetching next bill #...'
-                  : 'Enter bill number',
-              prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
-              suffixIcon: _isLoadingBillNo
-                  ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : null,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
           // ── Payment date picker ───────────────────────────────────────────
           GestureDetector(
             onTap: () async {
@@ -1367,18 +1127,6 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                 onTap: _isProcessing
                     ? null
                     : () async {
-                        final billNo = int.tryParse(
-                          _billNumberController.text.trim(),
-                        );
-                        if (billNo == null || billNo <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please enter a valid bill number'),
-                              backgroundColor: AppTheme.errorColor,
-                            ),
-                          );
-                          return;
-                        }
                         setState(() => _isProcessing = true);
                         try {
                           final paymentService = PaymentService();
@@ -1393,7 +1141,6 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                                 ? _refController.text
                                 : null,
                             paidAt: _paidDate,
-                            billNumber: billNo,
                           );
                           ref.invalidate(loanDetailProvider(widget.loanId));
                           ref.invalidate(adminLoanListProvider);
@@ -1409,7 +1156,7 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Payment Confirmed! Bill #$billNo • ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(widget.amount)}',
+                                  'Payment Confirmed! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(widget.amount)}',
                                 ),
                                 backgroundColor: AppTheme.successColor,
                                 duration: const Duration(seconds: 4),
