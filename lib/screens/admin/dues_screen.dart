@@ -154,9 +154,12 @@ class _TodaysDuesTab extends ConsumerWidget {
                       ),
                       avatarBg: AppTheme.accentColor.withValues(alpha: 0.10),
                       title: due.customerName ?? 'Unknown customer',
-                      subtitle:
-                          '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}',
-                      amount: Formatters.currency(due.amount),
+                      subtitle: due.isPartiallyPaid
+                          ? '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}\n'
+                              'Paid ${Formatters.currency(due.paidAmountValue)} of ${Formatters.currency(due.amount)}'
+                          : '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}',
+                      isThreeLine: due.isPartiallyPaid,
+                      amount: Formatters.currency(due.remainingAmount),
                       status: due.status,
                       phoneNumber: due.customerPhone,
                       borderColor: AppTheme.accentColor.withValues(alpha: 0.08),
@@ -302,11 +305,13 @@ class _OverdueDuesTab extends ConsumerWidget {
                       ),
                       avatarBg: AppTheme.errorColor.withValues(alpha: 0.10),
                       title: due.customerName ?? 'Unknown customer',
-                      subtitle:
-                          '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}\n'
-                          'Due: ${Formatters.date(due.dueDate)}',
+                      subtitle: due.isPartiallyPaid
+                          ? '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber} (Paid ${Formatters.currency(due.paidAmountValue)})\n'
+                              'Due: ${Formatters.date(due.dueDate)}'
+                          : '${due.loanType?.replaceAll('_', ' ') ?? ''} • Due #${due.dueNumber}\n'
+                              'Due: ${Formatters.date(due.dueDate)}',
                       isThreeLine: true,
-                      amount: Formatters.currency(due.amount),
+                      amount: Formatters.currency(due.remainingAmount),
                       status: due.status,
                       phoneNumber: due.customerPhone,
                       borderColor: AppTheme.errorColor.withValues(alpha: 0.12),

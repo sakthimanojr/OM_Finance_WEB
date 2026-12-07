@@ -52,6 +52,17 @@ class Due {
     );
   }
 
+  num get paidAmountValue => paidAmount ?? 0;
+
+  num get remainingAmount {
+    if (status == 'PAID') return 0;
+    final rem = amount - paidAmountValue;
+    return rem > 0 ? rem : 0;
+  }
+
+  bool get isPartiallyPaid =>
+      status != 'PAID' && paidAmountValue > 0 && remainingAmount > 0;
+
   int get daysUntilDue => dueDate.difference(DateTime.now()).inDays;
   bool get isOverdue => status != 'PAID' && dueDate.isBefore(DateTime.now());
 }

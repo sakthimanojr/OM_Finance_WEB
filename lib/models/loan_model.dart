@@ -80,6 +80,6 @@ class Loan {
 
   num get outstandingAmount {
     final pendingDues = dues.where((d) => d.status != 'PAID');
-    return pendingDues.fold<num>(0, (sum, d) => sum + d.amount);
+    return pendingDues.fold<num>(0, (sum, d) => sum + d.remainingAmount);
   }
 }

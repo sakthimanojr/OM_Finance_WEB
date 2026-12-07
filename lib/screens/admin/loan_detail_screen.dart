@@ -418,8 +418,9 @@ class LoanDetailScreen extends ConsumerWidget {
 
               ...loan.dues.map((due) {
                 final isPaid = due.status == 'PAID';
+                final isPartial = due.isPartiallyPaid;
                 final isOverdue =
-                    due.status == 'OVERDUE' || due.status == 'MISSED';
+                    due.status == 'OVERDUE' || due.status == 'MISSED' || isPartial;
                 final borderColor = isPaid
                     ? AppTheme.successColor.withValues(alpha: 0.3)
                     : isOverdue
@@ -428,7 +429,7 @@ class LoanDetailScreen extends ConsumerWidget {
 
                 // Payment mode label: BANK_TRANSFER → "UPI", CASH → "Cash"
                 String? payModeLabel;
-                if (isPaid && due.paymentMethod != null) {
+                if ((isPaid || isPartial) && due.paymentMethod != null) {
                   payModeLabel = due.paymentMethod == 'CASH' ? 'Cash' : 'UPI';
                 }
 
@@ -499,6 +500,15 @@ class LoanDetailScreen extends ConsumerWidget {
                                   fontSize: 11,
                                 ),
                               ),
+                            if (isPartial)
+                              Text(
+                                'Paid: ${Formatters.currency(due.paidAmountValue)} • Balance: ${Formatters.currency(due.remainingAmount)}',
+                                style: const TextStyle(
+                                  color: AppTheme.errorColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                ),
+                              ),
                           ],
                         ),
                         trailing: StatusBadge(status: due.status),
@@ -509,12 +519,14 @@ class LoanDetailScreen extends ConsumerWidget {
                                 ref,
                                 loanId,
                                 due.id,
+                                due.remainingAmount,
                                 due.amount,
+                                due.paidAmountValue,
                                 due.dueNumber,
                               ),
                       ),
-                      // ── Paid due: show payment mode ─────────────────────────
-                      if (isPaid && payModeLabel != null)
+                      // ── Paid / partial due: show payment mode ──────────────
+                      if ((isPaid || isPartial) && payModeLabel != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           child: Row(
@@ -797,7 +809,9 @@ class LoanDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     String loanId,
     String dueId,
-    num amount,
+    num remainingAmount,
+    num totalDueAmount,
+    num paidSoFar,
     int dueNumber,
   ) {
     showModalBottomSheet(
@@ -809,7 +823,9 @@ class LoanDetailScreen extends ConsumerWidget {
       builder: (_) => _CollectPaymentSheet(
         loanId: loanId,
         dueId: dueId,
-        amount: amount,
+        remainingAmount: remainingAmount,
+        totalDueAmount: totalDueAmount,
+        paidSoFar: paidSoFar,
         dueNumber: dueNumber,
       ),
     );
@@ -883,13 +899,17 @@ class _CollectPaymentSheet extends ConsumerStatefulWidget {
   const _CollectPaymentSheet({
     required this.loanId,
     required this.dueId,
-    required this.amount,
+    required this.remainingAmount,
+    required this.totalDueAmount,
+    required this.paidSoFar,
     required this.dueNumber,
   });
 
   final String loanId;
   final String dueId;
-  final num amount;
+  final num remainingAmount;
+  final num totalDueAmount;
+  final num paidSoFar;
   final int dueNumber;
 
   @override
@@ -900,17 +920,35 @@ class _CollectPaymentSheet extends ConsumerStatefulWidget {
 class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
   String _method = 'CASH';
   final _refController = TextEditingController();
+  late final TextEditingController _amountController;
   bool _isProcessing = false;
   DateTime _paidDate = DateTime.now();
 
   @override
+  void initState() {
+    super.initState();
+    final rem = widget.remainingAmount;
+    final initialText = rem == rem.roundToDouble()
+        ? rem.toInt().toString()
+        : rem.toStringAsFixed(2);
+    _amountController = TextEditingController(text: initialText);
+  }
+
+  @override
   void dispose() {
     _refController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final enteredAmount = num.tryParse(_amountController.text.trim()) ?? 0;
+    final isPartialInput =
+        enteredAmount > 0 && enteredAmount < widget.remainingAmount - 0.01;
+    final balanceAfterThis =
+        (widget.remainingAmount - enteredAmount).clamp(0, double.infinity);
+
     return Padding(
       padding: EdgeInsets.only(
         left: 24,
@@ -918,10 +956,11 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
         top: 24,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Center(
             child: Container(
               width: 40,
@@ -942,30 +981,115 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
           ),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withValues(alpha: 0.06),
+              color: widget.paidSoFar > 0
+                  ? AppTheme.errorColor.withValues(alpha: 0.06)
+                  : AppTheme.primaryColor.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
               children: [
-                const Text(
-                  'Amount',
-                  style: TextStyle(fontWeight: FontWeight.w500),
-                ),
-                Text(
-                  Formatters.currency(widget.amount),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: AppTheme.primaryColor,
+                if (widget.paidSoFar > 0) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Due', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+                      Text(
+                        Formatters.currency(widget.totalDueAmount),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Already Paid', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+                      Text(
+                        Formatters.currency(widget.paidSoFar),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: AppTheme.successColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 14),
+                ],
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      widget.paidSoFar > 0 ? 'Remaining Balance' : 'Due Amount',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      Formatters.currency(widget.remainingAmount),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: widget.paidSoFar > 0
+                            ? AppTheme.errorColor
+                            : AppTheme.primaryColor,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          // ── Editable Paying Amount ────────────────────────────────────────
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            decoration: InputDecoration(
+              labelText: 'Paying Amount (₹) *',
+              prefixIcon: const Icon(Icons.currency_rupee, size: 20),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+            ),
+          ),
+          if (isPartialInput) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.errorColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppTheme.errorColor.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded,
+                      size: 16, color: AppTheme.errorColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Partial payment — Balance ${Formatters.currency(balanceAfterThis)} will stay overdue until fully paid.',
+                      style: const TextStyle(
+                        color: AppTheme.errorColor,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
           // ── Payment date picker ───────────────────────────────────────────
           GestureDetector(
             onTap: () async {
@@ -1127,13 +1251,23 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                 onTap: _isProcessing
                     ? null
                     : () async {
+                        final payAmt = num.tryParse(_amountController.text.trim());
+                        if (payAmt == null || payAmt <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter a valid payment amount'),
+                              backgroundColor: AppTheme.errorColor,
+                            ),
+                          );
+                          return;
+                        }
                         setState(() => _isProcessing = true);
                         try {
                           final paymentService = PaymentService();
                           final initiated = await paymentService.initiatePayment(
                             dueId: widget.dueId,
                             method: _method,
-                            amount: widget.amount,
+                            amount: payAmt,
                           );
                           await paymentService.confirmPayment(
                             initiated.payment.id,
@@ -1153,12 +1287,16 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                           ref.invalidate(closedLoanListProvider);
                           if (context.mounted) {
                             Navigator.pop(context);
+                            final remAfter = widget.remainingAmount - payAmt;
+                            final msg = remAfter > 0.01
+                                ? 'Partial Payment Recorded! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(payAmt)} (Bal: ${Formatters.currency(remAfter)})'
+                                : 'Payment Confirmed! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(payAmt)}';
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(
-                                  'Payment Confirmed! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(widget.amount)}',
-                                ),
-                                backgroundColor: AppTheme.successColor,
+                                content: Text(msg),
+                                backgroundColor: remAfter > 0.01
+                                    ? AppTheme.errorColor
+                                    : AppTheme.successColor,
                                 duration: const Duration(seconds: 4),
                               ),
                             );
@@ -1198,6 +1336,7 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
