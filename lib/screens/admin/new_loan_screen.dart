@@ -942,7 +942,9 @@ class _NewLoanScreenState extends ConsumerState<NewLoanScreen> {
                         if (preview['totalRepayable'] != null)
                           _previewRow(
                             'Total Repayable (Principal)',
-                            '${Formatters.currency(preview['totalRepayable'] ?? 0)} ($terms x ${Formatters.currency(preview['installment'] ?? 0)})',
+                            isHighValue
+                                ? '${Formatters.currency(preview['totalRepayable'] ?? 0)} (No deadline • Starts current month)'
+                                : '${Formatters.currency(preview['totalRepayable'] ?? 0)} ($terms x ${Formatters.currency(preview['installment'] ?? 0)})',
                           ),
                         const Divider(height: 18, thickness: 1),
                         Row(

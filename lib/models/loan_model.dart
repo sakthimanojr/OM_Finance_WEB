@@ -78,6 +78,19 @@ class Loan {
     );
   }
 
+  num get totalPaidOnDues =>
+      dues.fold<num>(0, (sum, d) => sum + d.paidAmountValue);
+
+  num get principalPaid {
+    final diff = totalCollection - totalPaidOnDues;
+    return diff > 0 ? diff : 0;
+  }
+
+  num get principalOutstanding {
+    final rem = principal - principalPaid;
+    return rem > 0 ? rem : 0;
+  }
+
   num get outstandingAmount {
     final pendingDues = dues.where((d) => d.status != 'PAID');
     return pendingDues.fold<num>(0, (sum, d) => sum + d.remainingAmount);

@@ -250,6 +250,12 @@ class LoanDetailScreen extends ConsumerWidget {
                         Formatters.currency(loan.agreementFee),
                       ),
                     _DetailRow('Start Date', Formatters.date(loan.startDate)),
+                    if (loan.type == AppConstants.loanHighValue)
+                      _DetailRow(
+                        'Remaining Principal',
+                        Formatters.currency(loan.principalOutstanding),
+                        valueColor: AppTheme.primaryColor,
+                      ),
                     if (loan.endDate != null)
                       _DetailRow('End Date', Formatters.date(loan.endDate)),
                   ],
@@ -348,7 +354,7 @@ class LoanDetailScreen extends ConsumerWidget {
                         context,
                         ref,
                         loan.id,
-                        loan.outstandingAmount,
+                        loan.principalOutstanding,
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -388,13 +394,60 @@ class LoanDetailScreen extends ConsumerWidget {
                   ),
                   const Spacer(),
                   Text(
-                    '${loan.dues.where((d) => d.status == 'PAID').length}/${loan.dues.length} paid',
+                    loan.type == AppConstants.loanHighValue
+                        ? '${loan.dues.where((d) => d.status == 'PAID').length} paid'
+                        : '${loan.dues.where((d) => d.status == 'PAID').length}/${loan.dues.length} paid',
                     style: TextStyle(
                       color: Colors.grey.shade500,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (loan.type == AppConstants.loanHighValue &&
+                      loan.status != 'COMPLETED' &&
+                      loan.status != 'CLOSED') ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => _addAndPayNextHighValueDue(
+                        context,
+                        ref,
+                        loan.id,
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppTheme.primaryColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.add_rounded,
+                              size: 16,
+                              color: AppTheme.primaryColor,
+                            ),
+                            SizedBox(width: 3),
+                            Text(
+                              'Next Due',
+                              style: TextStyle(
+                                color: AppTheme.primaryColor,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -802,6 +855,42 @@ class LoanDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _addAndPayNextHighValueDue(
+    BuildContext context,
+    WidgetRef ref,
+    String loanId,
+  ) async {
+    try {
+      final newDue = await LoanService().addNextHighValueDue(loanId);
+      ref.invalidate(loanDetailProvider(loanId));
+      ref.invalidate(adminLoanListProvider);
+      ref.invalidate(customerListProvider);
+      ref.invalidate(adminSummaryProvider);
+      ref.invalidate(duesByCustomerProvider);
+      if (context.mounted) {
+        _showCollectPaymentSheet(
+          context,
+          ref,
+          loanId,
+          newDue.id,
+          newDue.remainingAmount,
+          newDue.amount,
+          newDue.paidAmountValue,
+          newDue.dueNumber,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    }
   }
 
   void _showCollectPaymentSheet(

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../core/constants/api_constants.dart';
 import '../core/network/api_client.dart';
+import '../models/due_model.dart';
 import '../models/loan_model.dart';
 
 class LoanService {
@@ -91,6 +92,15 @@ class LoanService {
         '${ApiConstants.loans}/$loanId/repay-principal',
         data: {'amount': amount, 'paymentMethod': paymentMethod},
       );
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+
+  Future<Due> addNextHighValueDue(String loanId) async {
+    try {
+      final response = await _dio.post('${ApiConstants.loans}/$loanId/next-due');
+      return Due.fromJson(response.data['data'] as Map<String, dynamic>);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }
