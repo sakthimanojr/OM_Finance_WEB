@@ -19,7 +19,7 @@ class AdminDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(adminSummaryProvider);
     final user = ref.watch(authProvider).user;
-    final displayName = user?.phone ?? 'Admin';
+    final displayName = user?.displayName ?? 'Admin';
 
     return Scaffold(
       backgroundColor: AppTheme.surfaceLight,

@@ -15,6 +15,22 @@ class AppUser {
         canEdit: json['canEdit'] as bool? ?? (json['role'] == 'SUPER_ADMIN'),
       );
 
+  static const Map<String, String> _knownNamesByLast10 = {
+    '8015810364': 'Sakthi',
+    '8015810397': 'Divakar',
+    '9080659626': 'Dheeran',
+    '8122504829': 'Vijay',
+  };
+
+  String get displayName {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    final last10 =
+        digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+    final mapped = _knownNamesByLast10[last10];
+    if (mapped != null) return mapped;
+    return isAdmin ? 'Admin' : phone;
+  }
+
   bool get isSuperAdmin => role == 'SUPER_ADMIN';
   bool get isViewAdmin => role == 'VIEW_ADMIN';
   bool get isAdmin => isSuperAdmin || isViewAdmin;
