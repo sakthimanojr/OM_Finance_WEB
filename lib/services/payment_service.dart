@@ -4,7 +4,8 @@ import '../core/network/api_client.dart';
 import '../models/payment_model.dart';
 
 class InitiatePaymentResult {
-  InitiatePaymentResult({required this.payment, this.upiIntent, this.razorpayOrder});
+  InitiatePaymentResult(
+      {required this.payment, this.upiIntent, this.razorpayOrder});
   final Payment payment;
   final UpiIntent? upiIntent;
   final RazorpayOrder? razorpayOrder;
@@ -30,14 +31,17 @@ class PaymentService {
       return InitiatePaymentResult(
         payment: payment,
         upiIntent: upiPayload != null ? UpiIntent.fromJson(upiPayload) : null,
-        razorpayOrder: razorpayOrderJson != null ? RazorpayOrder.fromJson(razorpayOrderJson) : null,
+        razorpayOrder: razorpayOrderJson != null
+            ? RazorpayOrder.fromJson(razorpayOrderJson)
+            : null,
       );
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }
   }
 
-  Future<Payment> confirmPayment(String paymentId, {String? upiRefNumber, DateTime? paidAt}) async {
+  Future<Payment> confirmPayment(String paymentId,
+      {String? upiRefNumber, DateTime? paidAt}) async {
     try {
       final response = await _dio.post(
         ApiConstants.paymentsConfirm,
@@ -55,7 +59,8 @@ class PaymentService {
     }
   }
 
-  Future<List<Payment>> listPayments({String? customerId, String? loanId, String? month, int page = 1}) async {
+  Future<List<Payment>> listPayments(
+      {String? customerId, String? loanId, String? month, int page = 1}) async {
     try {
       final response = await _dio.get(
         ApiConstants.payments,
@@ -68,7 +73,9 @@ class PaymentService {
         },
       );
       final list = response.data['data'] as List<dynamic>;
-      return list.map((e) => Payment.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => Payment.fromJson(e as Map<String, dynamic>))
+          .toList();
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }
