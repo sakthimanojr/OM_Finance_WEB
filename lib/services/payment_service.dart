@@ -59,6 +59,54 @@ class PaymentService {
     }
   }
 
+  Future<void> collectSplitPayment({
+    required String dueId,
+    required num cashAmount,
+    required num accountAmount,
+    String? upiRefNumber,
+    DateTime? paidAt,
+  }) async {
+    try {
+      await _dio.post(
+        ApiConstants.paymentsCollectSplit,
+        data: {
+          'dueId': dueId,
+          'cashAmount': cashAmount,
+          'accountAmount': accountAmount,
+          if (upiRefNumber != null && upiRefNumber.isNotEmpty)
+            'upiRefNumber': upiRefNumber,
+          if (paidAt != null) 'paidAt': paidAt.toIso8601String(),
+        },
+      );
+    } on DioException catch (e) {
+      // Fallback if backend instance hasn't deployed /payments/collect-split yet
+      if (e.response?.statusCode == 404) {
+        if (cashAmount > 0) {
+          final cashInit = await initiatePayment(
+            dueId: dueId,
+            method: 'CASH',
+            amount: cashAmount,
+          );
+          await confirmPayment(cashInit.payment.id, paidAt: paidAt);
+        }
+        if (accountAmount > 0) {
+          final accInit = await initiatePayment(
+            dueId: dueId,
+            method: 'BANK_TRANSFER',
+            amount: accountAmount,
+          );
+          await confirmPayment(
+            accInit.payment.id,
+            upiRefNumber: upiRefNumber,
+            paidAt: paidAt,
+          );
+        }
+        return;
+      }
+      throw ApiException.fromDioError(e);
+    }
+  }
+
   Future<List<Payment>> listPayments(
       {String? customerId, String? loanId, String? month, int page = 1}) async {
     try {

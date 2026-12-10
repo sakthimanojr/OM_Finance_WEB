@@ -36,6 +36,7 @@ class ApiConstants {
   // Payments
   static const String paymentsInitiate = '/payments/initiate';
   static const String paymentsConfirm = '/payments/confirm';
+  static const String paymentsCollectSplit = '/payments/collect-split';
   static const String payments = '/payments';
 
   // Receipts

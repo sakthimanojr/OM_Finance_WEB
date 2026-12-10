@@ -18,6 +18,17 @@ class Loan {
     this.installmentAmount,
     this.customerName,
     this.customerPhone,
+    this.customerEmail,
+    this.fatherName,
+    this.address,
+    this.aadhaar,
+    this.aadhaarLast4,
+    this.pan,
+    this.occupation,
+    this.monthlyIncome,
+    this.guarantorName,
+    this.guarantorPhone,
+    this.emergencyContact,
     this.disbursementMethod = 'CASH',
     this.dues = const [],
   });
@@ -38,6 +49,17 @@ class Loan {
   final num? installmentAmount;
   final String? customerName;
   final String? customerPhone;
+  final String? customerEmail;
+  final String? fatherName;
+  final String? address;
+  final String? aadhaar;
+  final String? aadhaarLast4;
+  final String? pan;
+  final String? occupation;
+  final num? monthlyIncome;
+  final String? guarantorName;
+  final String? guarantorPhone;
+  final String? emergencyContact;
   final String disbursementMethod;
   final List<Due> dues;
 
@@ -68,6 +90,17 @@ class Loan {
       installmentAmount: _toNumNullable(json['installmentAmount']),
       customerName: customer?['name']?.toString() ?? json['customerName']?.toString(),
       customerPhone: customer?['phone']?.toString() ?? json['customerPhone']?.toString(),
+      customerEmail: customer?['email']?.toString() ?? json['customerEmail']?.toString(),
+      fatherName: customer?['fatherName']?.toString() ?? json['fatherName']?.toString(),
+      address: customer?['address']?.toString() ?? json['address']?.toString(),
+      aadhaar: customer?['aadhaar']?.toString() ?? json['aadhaar']?.toString(),
+      aadhaarLast4: customer?['aadhaarLast4']?.toString() ?? json['aadhaarLast4']?.toString(),
+      pan: customer?['pan']?.toString() ?? json['pan']?.toString(),
+      occupation: customer?['occupation']?.toString() ?? json['occupation']?.toString(),
+      monthlyIncome: _toNumNullable(customer?['monthlyIncome'] ?? json['monthlyIncome']),
+      guarantorName: customer?['guarantorName']?.toString() ?? json['guarantorName']?.toString(),
+      guarantorPhone: customer?['guarantorPhone']?.toString() ?? json['guarantorPhone']?.toString(),
+      emergencyContact: customer?['emergencyContact']?.toString() ?? json['emergencyContact']?.toString(),
       disbursementMethod: json['disbursementMethod']?.toString() ?? 'CASH',
       dues: (json['dues'] is List)
           ? (json['dues'] as List)

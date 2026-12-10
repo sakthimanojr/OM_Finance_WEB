@@ -10,6 +10,7 @@ class Customer {
     this.fatherName,
     this.address,
     this.aadhaarLast4,
+    this.aadhaarFull,
     this.pan,
     this.occupation,
     this.monthlyIncome,
@@ -37,7 +38,8 @@ class Customer {
   final String? fatherName;
   final String? address;
   final String? aadhaarLast4;
-  String? get aadhaar => aadhaarLast4;
+  final String? aadhaarFull;
+  String? get aadhaar => (aadhaarFull != null && aadhaarFull!.isNotEmpty) ? aadhaarFull : aadhaarLast4;
   final String? pan;
   final String? occupation;
   final num? monthlyIncome;
@@ -108,6 +110,7 @@ class Customer {
         fatherName: json['fatherName'] as String?,
         address: json['address'] as String?,
         aadhaarLast4: json['aadhaarLast4'] as String?,
+        aadhaarFull: json['aadhaar'] as String?,
         pan: json['pan'] as String?,
         occupation: json['occupation'] as String?,
         monthlyIncome: json['monthlyIncome'] != null

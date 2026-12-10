@@ -14,6 +14,7 @@ import '../../providers/auth_provider.dart';
 import '../shared/documents_section.dart';
 import 'edit_customer_screen.dart';
 import 'edit_loan_dialog.dart';
+import 'loan_profile_info_sheet.dart';
 import '../../services/customer_service.dart';
 
 
@@ -35,6 +36,24 @@ class CustomerDetailScreen extends ConsumerWidget {
             data: (customer) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  icon: const Icon(Icons.info_outline_rounded),
+                  tooltip: 'All Profile & Loan Details',
+                  onPressed: () {
+                    final loans = loansAsync.valueOrNull;
+                    final targetLoan = (loans != null && loans.isNotEmpty)
+                        ? loans.firstWhere(
+                            (l) => l.status == 'ACTIVE' || l.status == 'OVERDUE',
+                            orElse: () => loans.first,
+                          )
+                        : null;
+                    showLoanProfileInfoSheet(
+                      context,
+                      loan: targetLoan,
+                      customer: customer,
+                    );
+                  },
+                ),
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Edit Customer',

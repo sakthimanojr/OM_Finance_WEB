@@ -14,6 +14,7 @@ import '../../services/payment_service.dart';
 import '../../services/loan_service.dart';
 import '../../providers/customer_provider.dart';
 import 'edit_loan_dialog.dart';
+import 'loan_profile_info_sheet.dart';
 
 class LoanDetailScreen extends ConsumerWidget {
   const LoanDetailScreen({super.key, required this.loanId});
@@ -36,27 +37,44 @@ class LoanDetailScreen extends ConsumerWidget {
         ),
         actions: [
           loanAsync.maybeWhen(
-            data: (loan) => isSuperAdmin
-                ? IconButton(
-                    icon: const Icon(Icons.edit_note_rounded),
-                    tooltip: 'Edit / Delete Loan (Super Admin)',
-                    onPressed: () async {
-                      final result = await EditLoanDialog.show(context, loan);
-                      if (result == 'deleted') {
-                        ref.invalidate(loanListProvider(loan.customerId));
-                        ref.invalidate(customerDetailProvider(loan.customerId));
-                        ref.invalidate(adminLoanListProvider);
-                        ref.invalidate(customerListProvider);
-                        if (context.mounted) Navigator.of(context).pop();
-                      } else if (result != null) {
-                        ref.invalidate(loanDetailProvider(loanId));
-                        ref.invalidate(loanListProvider(loan.customerId));
-                        ref.invalidate(customerDetailProvider(loan.customerId));
-                        ref.invalidate(adminLoanListProvider);
-                      }
-                    },
-                  )
-                : const SizedBox.shrink(),
+            data: (loan) {
+              final customer =
+                  ref.watch(customerDetailProvider(loan.customerId)).valueOrNull;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.info_outline_rounded),
+                    tooltip: 'All Loan & Borrower Details',
+                    onPressed: () => showLoanProfileInfoSheet(
+                      context,
+                      loan: loan,
+                      customer: customer,
+                    ),
+                  ),
+                  if (isSuperAdmin)
+                    IconButton(
+                      icon: const Icon(Icons.edit_note_rounded),
+                      tooltip: 'Edit / Delete Loan (Super Admin)',
+                      onPressed: () async {
+                        final result = await EditLoanDialog.show(context, loan);
+                        if (result == 'deleted') {
+                          ref.invalidate(loanListProvider(loan.customerId));
+                          ref.invalidate(customerDetailProvider(loan.customerId));
+                          ref.invalidate(adminLoanListProvider);
+                          ref.invalidate(customerListProvider);
+                          if (context.mounted) Navigator.of(context).pop();
+                        } else if (result != null) {
+                          ref.invalidate(loanDetailProvider(loanId));
+                          ref.invalidate(loanListProvider(loan.customerId));
+                          ref.invalidate(customerDetailProvider(loan.customerId));
+                          ref.invalidate(adminLoanListProvider);
+                        }
+                      },
+                    ),
+                ],
+              );
+            },
             orElse: () => const SizedBox.shrink(),
           ),
         ],
@@ -578,56 +596,38 @@ class LoanDetailScreen extends ConsumerWidget {
                                 due.dueNumber,
                               ),
                       ),
-                      // ── Paid / partial due: show payment mode ──────────────
-                      if ((isPaid || isPartial) && payModeLabel != null)
+                      // ── Paid / partial due: show payment mode (Cash / UPI / Split) ──────────────
+                      if ((isPaid || isPartial) &&
+                          (due.isSplitPaid || payModeLabel != null))
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: Row(
-                            children: [
-                              // Payment mode chip
-                              Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: payModeLabel == 'Cash'
-                                        ? Colors.green.shade50
-                                        : Colors.blue.shade50,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: payModeLabel == 'Cash'
-                                          ? Colors.green.shade200
-                                          : Colors.blue.shade200,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: due.isSplitPaid
+                                ? [
+                                    _buildPayModeBadge(
+                                      Icons.payments_outlined,
+                                      'Cash ${Formatters.currency(due.cashPaidTotal)}',
+                                      Colors.green,
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        payModeLabel == 'Cash'
-                                            ? Icons.payments_outlined
-                                            : Icons.account_balance_outlined,
-                                        size: 12,
-                                        color: payModeLabel == 'Cash'
-                                            ? Colors.green.shade700
-                                            : Colors.blue.shade700,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        payModeLabel,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: payModeLabel == 'Cash'
-                                              ? Colors.green.shade700
-                                              : Colors.blue.shade700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
+                                    _buildPayModeBadge(
+                                      Icons.account_balance_outlined,
+                                      'Account ${Formatters.currency(due.accountPaidTotal)}',
+                                      Colors.blue,
+                                    ),
+                                  ]
+                                : [
+                                    _buildPayModeBadge(
+                                      payModeLabel == 'Cash'
+                                          ? Icons.payments_outlined
+                                          : Icons.account_balance_outlined,
+                                      payModeLabel!,
+                                      payModeLabel == 'Cash'
+                                          ? Colors.green
+                                          : Colors.blue,
+                                    ),
+                                  ],
                           ),
                         ),
                     ],
@@ -984,6 +984,32 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
+Widget _buildPayModeBadge(IconData icon, String label, MaterialColor color) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.shade50,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: color.shade200),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: color.shade700),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: color.shade700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _CollectPaymentSheet extends ConsumerStatefulWidget {
   const _CollectPaymentSheet({
     required this.loanId,
@@ -1007,32 +1033,111 @@ class _CollectPaymentSheet extends ConsumerStatefulWidget {
 }
 
 class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
-  String _method = 'CASH';
+  String _method = 'CASH'; // 'CASH', 'BANK_TRANSFER', or 'SPLIT'
   final _refController = TextEditingController();
   late final TextEditingController _amountController;
+  late final TextEditingController _cashAmountController;
+  late final TextEditingController _accountAmountController;
   bool _isProcessing = false;
   DateTime _paidDate = DateTime.now();
+
+  String _formatPlainNumber(num v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
   @override
   void initState() {
     super.initState();
-    final rem = widget.remainingAmount;
-    final initialText = rem == rem.roundToDouble()
-        ? rem.toInt().toString()
-        : rem.toStringAsFixed(2);
+    final initialText = _formatPlainNumber(widget.remainingAmount);
     _amountController = TextEditingController(text: initialText);
+    _cashAmountController = TextEditingController(text: initialText);
+    _accountAmountController = TextEditingController(text: '0');
   }
 
   @override
   void dispose() {
     _refController.dispose();
     _amountController.dispose();
+    _cashAmountController.dispose();
+    _accountAmountController.dispose();
     super.dispose();
+  }
+
+  num get _cashAmt => num.tryParse(_cashAmountController.text.trim()) ?? 0;
+  num get _accountAmt => num.tryParse(_accountAmountController.text.trim()) ?? 0;
+
+  num get _effectiveEnteredAmount {
+    if (_method == 'SPLIT') return _cashAmt + _accountAmt;
+    return num.tryParse(_amountController.text.trim()) ?? 0;
+  }
+
+  void _selectMode(String nextMethod) {
+    setState(() {
+      if (nextMethod == 'SPLIT' && _method != 'SPLIT') {
+        final current = num.tryParse(_amountController.text.trim()) ?? widget.remainingAmount;
+        if (_cashAmt == 0 && _accountAmt == 0) {
+          _cashAmountController.text = _formatPlainNumber(current);
+          _accountAmountController.text = '0';
+        }
+      } else if (nextMethod != 'SPLIT' && _method == 'SPLIT') {
+        final combined = _cashAmt + _accountAmt;
+        if (combined > 0) {
+          _amountController.text = _formatPlainNumber(combined);
+        }
+      }
+      _method = nextMethod;
+    });
+  }
+
+  Widget _buildModeOption({
+    required String value,
+    required String label,
+    required IconData icon,
+    required Color activeColor,
+  }) {
+    final isSelected = _method == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _selectMode(value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? activeColor : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? activeColor : Colors.grey.shade300,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isSelected ? Colors.white : Colors.grey.shade600,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final enteredAmount = num.tryParse(_amountController.text.trim()) ?? 0;
+    final enteredAmount = _effectiveEnteredAmount;
     final isPartialInput =
         enteredAmount > 0 && enteredAmount < widget.remainingAmount - 0.01;
     final balanceAfterThis =
@@ -1130,24 +1235,133 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
             ),
           ),
           const SizedBox(height: 14),
-          // ── Editable Paying Amount ────────────────────────────────────────
-          TextField(
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            decoration: InputDecoration(
-              labelText: 'Paying Amount (₹) *',
-              prefixIcon: const Icon(Icons.currency_rupee, size: 20),
-              border: OutlineInputBorder(
+          // ── Payment method selector ───────────────────────────────────────
+          Row(
+            children: [
+              _buildModeOption(
+                value: 'CASH',
+                label: 'Cash',
+                icon: Icons.payments_outlined,
+                activeColor: Colors.green.shade600,
+              ),
+              const SizedBox(width: 8),
+              _buildModeOption(
+                value: 'BANK_TRANSFER',
+                label: 'Account / UPI',
+                icon: Icons.account_balance_outlined,
+                activeColor: Colors.blue.shade600,
+              ),
+              const SizedBox(width: 8),
+              _buildModeOption(
+                value: 'SPLIT',
+                label: 'Both',
+                icon: Icons.call_split_rounded,
+                activeColor: AppTheme.primaryColor,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // ── Editable Paying Amount (Single or Split Cash + Account) ───────
+          if (_method == 'SPLIT') ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _cashAmountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'Cash in Bag (₹)',
+                      prefixIcon: Icon(Icons.payments_outlined,
+                          size: 18, color: Colors.green.shade700),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _accountAmountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'In Account (₹)',
+                      prefixIcon: Icon(Icons.account_balance_outlined,
+                          size: 18, color: Colors.blue.shade700),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Total Paid for Due:',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textDark,
+                    ),
+                  ),
+                  Text(
+                    Formatters.currency(enteredAmount),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryColor,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ] else
+            TextField(
+              controller: _amountController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              decoration: InputDecoration(
+                labelText: _method == 'CASH'
+                    ? 'Cash Paying Amount (₹) *'
+                    : 'Account / UPI Amount (₹) *',
+                prefixIcon: const Icon(Icons.currency_rupee, size: 20),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+            ),
           if (isPartialInput) ...[
             const SizedBox(height: 8),
             Container(
@@ -1226,97 +1440,6 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          // ── Payment method selector ───────────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _method = 'CASH'),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: _method == 'CASH'
-                          ? Colors.green.shade600
-                          : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _method == 'CASH'
-                            ? Colors.green.shade600
-                            : Colors.grey.shade300,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.payments_outlined,
-                          size: 18,
-                          color: _method == 'CASH'
-                              ? Colors.white
-                              : Colors.grey.shade600,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Cash',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: _method == 'CASH'
-                                ? Colors.white
-                                : Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _method = 'BANK_TRANSFER'),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      color: _method == 'BANK_TRANSFER'
-                          ? Colors.blue.shade600
-                          : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _method == 'BANK_TRANSFER'
-                            ? Colors.blue.shade600
-                            : Colors.grey.shade300,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.account_balance_outlined,
-                          size: 18,
-                          color: _method == 'BANK_TRANSFER'
-                              ? Colors.white
-                              : Colors.grey.shade600,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'UPI',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: _method == 'BANK_TRANSFER'
-                                ? Colors.white
-                                : Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 20),
           Container(
             width: double.infinity,
@@ -1337,34 +1460,67 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: _isProcessing
+                    onTap: _isProcessing
                     ? null
                     : () async {
-                        final payAmt = num.tryParse(_amountController.text.trim());
-                        if (payAmt == null || payAmt <= 0) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please enter a valid payment amount'),
-                              backgroundColor: AppTheme.errorColor,
-                            ),
-                          );
-                          return;
+                        final num payAmt;
+                        final num cashAmt;
+                        final num accAmt;
+                        if (_method == 'SPLIT') {
+                          cashAmt = num.tryParse(_cashAmountController.text.trim()) ?? 0;
+                          accAmt = num.tryParse(_accountAmountController.text.trim()) ?? 0;
+                          if (cashAmt < 0 || accAmt < 0 || (cashAmt + accAmt) <= 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please enter valid Cash and/or Account amounts'),
+                                backgroundColor: AppTheme.errorColor,
+                              ),
+                            );
+                            return;
+                          }
+                          payAmt = cashAmt + accAmt;
+                        } else {
+                          final entered = num.tryParse(_amountController.text.trim());
+                          if (entered == null || entered <= 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please enter a valid payment amount'),
+                                backgroundColor: AppTheme.errorColor,
+                              ),
+                            );
+                            return;
+                          }
+                          payAmt = entered;
+                          cashAmt = _method == 'CASH' ? entered : 0;
+                          accAmt = _method == 'BANK_TRANSFER' ? entered : 0;
                         }
                         setState(() => _isProcessing = true);
                         try {
                           final paymentService = PaymentService();
-                          final initiated = await paymentService.initiatePayment(
-                            dueId: widget.dueId,
-                            method: _method,
-                            amount: payAmt,
-                          );
-                          await paymentService.confirmPayment(
-                            initiated.payment.id,
-                            upiRefNumber: _refController.text.isNotEmpty
-                                ? _refController.text
-                                : null,
-                            paidAt: _paidDate,
-                          );
+                          if (_method == 'SPLIT') {
+                            await paymentService.collectSplitPayment(
+                              dueId: widget.dueId,
+                              cashAmount: cashAmt,
+                              accountAmount: accAmt,
+                              upiRefNumber: _refController.text.isNotEmpty
+                                  ? _refController.text
+                                  : null,
+                              paidAt: _paidDate,
+                            );
+                          } else {
+                            final initiated = await paymentService.initiatePayment(
+                              dueId: widget.dueId,
+                              method: _method,
+                              amount: payAmt,
+                            );
+                            await paymentService.confirmPayment(
+                              initiated.payment.id,
+                              upiRefNumber: _refController.text.isNotEmpty
+                                  ? _refController.text
+                                  : null,
+                              paidAt: _paidDate,
+                            );
+                          }
                           ref.invalidate(loanDetailProvider(widget.loanId));
                           ref.invalidate(adminLoanListProvider);
                           ref.invalidate(customerListProvider);
@@ -1377,9 +1533,12 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
                           if (context.mounted) {
                             Navigator.pop(context);
                             final remAfter = widget.remainingAmount - payAmt;
+                            final modeSummary = _method == 'SPLIT'
+                                ? 'Cash ${Formatters.currency(cashAmt)} + Account ${Formatters.currency(accAmt)}'
+                                : '${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(payAmt)}';
                             final msg = remAfter > 0.01
-                                ? 'Partial Payment Recorded! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(payAmt)} (Bal: ${Formatters.currency(remAfter)})'
-                                : 'Payment Confirmed! ${_method == 'CASH' ? 'Cash' : 'UPI'} • ${Formatters.currency(payAmt)}';
+                                ? 'Partial Payment Recorded! $modeSummary (Bal: ${Formatters.currency(remAfter)})'
+                                : 'Payment Confirmed! $modeSummary';
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(msg),
